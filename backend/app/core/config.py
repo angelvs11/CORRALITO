@@ -31,6 +31,20 @@ class Configuracion:
         self.aws_region = os.environ.get('AWS_REGION', 'us-east-1')
         self.s3_bucket_fotos = os.environ.get('S3_BUCKET_FOTOS', '')
         self.secret_key = os.environ.get('SECRET_KEY', '')
+        self.entorno = os.environ.get('ENTORNO', 'local').strip().lower()
+
+    def validar(self):
+        """En produccion exige SECRET_KEY larga; sin ella la app no arranca.
+
+        Asi nunca corre en AWS con una llave vacia o de ejemplo que permitiria
+        falsificar la cookie de sesion.
+        """
+        if self.entorno == 'produccion' and len(self.secret_key) < 32:
+            raise RuntimeError(
+                'SECRET_KEY debe tener al menos 32 caracteres en produccion. '
+                'Genera una con: python -c "import secrets; print(secrets.token_urlsafe(48))"'
+            )
+        return self
 
 
 config = Configuracion()
