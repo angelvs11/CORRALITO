@@ -5,6 +5,10 @@ erDiagram
     ranchos ||--o{ corrales : tiene
     ranchos ||--o{ animales : tiene
     corrales ||--o{ animales : aloja
+    razas ||--o{ animales : clasifica
+    motivos_baja ||--o{ animales : "motivo de baja"
+    motivos_baja ||--o{ bajas : clasifica
+    tipos_evento_sanitario ||--o{ eventos_sanitarios : clasifica
     animales ||--o{ animales : "madre_id / padre_id"
     animales ||--o{ nacimientos : "madre_id / padre_id"
     animales ||--o{ pesajes : tiene
@@ -23,33 +27,56 @@ erDiagram
     formulas ||--o{ formulas_ingredientes : incluye
 
     asociaciones {
-        int id PK
+        uuid asociacion_id PK
         string nombre UK
+        timestamptz creado_en
     }
     ranchos {
-        int id PK
-        int asociacion_id FK
+        uuid rancho_id PK
+        uuid asociacion_id FK
         string nombre
         int dias_destete
         bool activo
+        timestamptz creado_en
     }
     usuarios {
-        int id PK
-        int rancho_id FK
-        int asociacion_id FK
+        uuid usuario_id PK
+        uuid rancho_id FK
+        uuid asociacion_id FK
         string correo UK
         string contrasena_hash
         string rol
+        bool activo
+        timestamptz creado_en
     }
     corrales {
-        int id PK
-        int rancho_id FK
+        uuid corral_id PK
+        uuid rancho_id FK
         string nombre
     }
+    razas {
+        uuid raza_id PK
+        string nombre UK
+        string proposito
+        bool activo
+    }
+    tipos_evento_sanitario {
+        uuid tipo_evento_sanitario_id PK
+        string nombre UK
+        bool requiere_proxima_dosis
+        bool activo
+    }
+    motivos_baja {
+        uuid motivo_baja_id PK
+        string nombre UK
+        string categoria
+        bool activo
+    }
     animales {
-        int id PK
-        int rancho_id FK
-        int corral_id FK
+        uuid animal_id PK
+        uuid rancho_id FK
+        uuid corral_id FK
+        uuid raza_id FK
         string folio
         string arete
         string siniiga
@@ -57,74 +84,84 @@ erDiagram
         string estado
         string etapa
         string estado_reproductivo
-        int madre_id FK
-        int padre_id FK
+        uuid madre_id FK
+        uuid padre_id FK
         date fecha_nacimiento
         date fecha_baja
-        text motivo_baja
+        uuid motivo_baja_id FK
+        timestamptz creado_en
     }
     nacimientos {
-        int id PK
-        int rancho_id FK
-        int madre_id FK
-        int padre_id FK
+        uuid nacimiento_id PK
+        uuid rancho_id FK
+        uuid madre_id FK
+        uuid padre_id FK
         date fecha_parto
         int crias_nacidas
+        int crias_vivas
         date fecha_destete
+        timestamptz creado_en
     }
     pesajes {
-        int id PK
-        int rancho_id FK
-        int animal_id FK
+        uuid pesaje_id PK
+        uuid rancho_id FK
+        uuid animal_id FK
         date fecha
-        decimal peso_kg
+        numeric peso_kg
+        timestamptz creado_en
     }
     eventos_sanitarios {
-        int id PK
-        int rancho_id FK
-        int animal_id FK
+        uuid evento_sanitario_id PK
+        uuid rancho_id FK
+        uuid animal_id FK
+        uuid tipo_evento_sanitario_id FK
         date fecha
-        string tipo
+        date fecha_proxima
+        timestamptz creado_en
     }
     bajas {
-        int id PK
-        int rancho_id FK
-        int animal_id FK
+        uuid baja_id PK
+        uuid rancho_id FK
+        uuid animal_id FK
+        uuid motivo_baja_id FK
         string tipo
         date fecha
+        numeric precio
+        timestamptz creado_en
     }
     ingredientes {
-        int id PK
+        uuid ingrediente_id PK
         string nombre UK
-        decimal proteina_pct
+        numeric proteina_pct
     }
     precios_ingredientes {
-        int id PK
-        int rancho_id FK
-        int ingrediente_id FK
-        decimal precio_kg
+        uuid precio_ingrediente_id PK
+        uuid rancho_id FK
+        uuid ingrediente_id FK
+        numeric precio_kg
     }
     formulas {
-        int id PK
-        int rancho_id FK
+        uuid formula_id PK
+        uuid rancho_id FK
         string nombre
+        timestamptz creado_en
     }
     formulas_ingredientes {
-        int id PK
-        int rancho_id FK
-        int formula_id FK
-        int ingrediente_id FK
-        decimal porcentaje
+        uuid formula_ingrediente_id PK
+        uuid rancho_id FK
+        uuid formula_id FK
+        uuid ingrediente_id FK
+        numeric porcentaje
     }
     bitacora_correcciones {
-        int id PK
-        int rancho_id FK
+        uuid bitacora_correccion_id PK
+        uuid rancho_id FK
         string tabla
-        int registro_id
+        uuid registro_id
         string campo
         text valor_anterior
         text valor_nuevo
         text motivo
-        int usuario_id FK
-        datetime fecha
+        uuid usuario_id FK
+        timestamptz fecha
     }

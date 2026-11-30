@@ -3,6 +3,9 @@ from app.models.asociacion import Asociacion
 from app.models.rancho import Rancho
 from app.models.usuario import Usuario
 from app.models.corral import Corral
+from app.models.raza import Raza
+from app.models.tipo_evento_sanitario import TipoEventoSanitario
+from app.models.motivo_baja import MotivoBaja
 from app.models.animal import Animal
 from app.models.nacimiento import Nacimiento
 from app.models.pesaje import Pesaje
@@ -13,7 +16,8 @@ from app.models.baja import Baja
 from app.models.bitacora_correccion import BitacoraCorreccion
 
 __all__ = [
-    'Asociacion', 'Rancho', 'Usuario', 'Corral', 'Animal', 'Nacimiento',
-    'Pesaje', 'EventoSanitario', 'Ingrediente', 'PrecioIngrediente',
-    'Formula', 'FormulaIngrediente', 'Baja', 'BitacoraCorreccion',
+    'Asociacion', 'Rancho', 'Usuario', 'Corral', 'Raza', 'TipoEventoSanitario',
+    'MotivoBaja', 'Animal', 'Nacimiento', 'Pesaje', 'EventoSanitario',
+    'Ingrediente', 'PrecioIngrediente', 'Formula', 'FormulaIngrediente',
+    'Baja', 'BitacoraCorreccion',
 ]
