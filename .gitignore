@@ -42,3 +42,6 @@ Thumbs.db
 .terraform/
 *.tfstate
 *.tfstate.*
+
+# Fotos locales del backend (en AWS van a S3)
+backend/media/
