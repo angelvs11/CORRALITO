@@ -9,6 +9,7 @@ from app.core.db import get_db
 from app.core.plantillas import plantillas
 from app.core.security import (
     DURACION_SESION_SEGUNDOS,
+    NOMBRE_COOKIE_RANCHO_ACTIVO,
     NOMBRE_COOKIE_SESION,
     crear_cookie_sesion,
     usuario_actual,
@@ -161,6 +162,7 @@ def cerrar_sesion():
     """Borra la cookie de sesion y redirige al login."""
     respuesta = RedirectResponse(url='/auth/login', status_code=status.HTTP_303_SEE_OTHER)
     respuesta.delete_cookie(key=NOMBRE_COOKIE_SESION)
+    respuesta.delete_cookie(key=NOMBRE_COOKIE_RANCHO_ACTIVO)
     return respuesta
 
 
@@ -210,6 +212,7 @@ def api_registro(
 def api_logout(response: Response):
     """Cierra sesion via API eliminando la cookie."""
     response.delete_cookie(key=NOMBRE_COOKIE_SESION)
+    response.delete_cookie(key=NOMBRE_COOKIE_RANCHO_ACTIVO)
     return {'ok': True}
 
 

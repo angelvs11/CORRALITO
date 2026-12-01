@@ -5,9 +5,73 @@
     <h1>Hola, {{ usuario.nombre }}</h1>
     <p class="subtitulo">
       Rol: <strong>{{ usuario.rol | capitalize }}</strong>
-      {% if usuario.rancho %} · {{ usuario.rancho.nombre }}{% endif %}
+      {% if rancho_activo %} · Rancho activo: <strong>{{ rancho_activo.nombre }}</strong>{% endif %}
     </p>
     <p>Bienvenido a OviApp. Gestion de tu rancho ovino desde el celular.</p>
-    <a href="/ranchos/mi-rancho" class="btn-primario">Administrar Mi rancho</a>
+    <a href="/ranchos/mi-rancho" class="btn-primario">
+      {% if usuario.rol in ('asociacion', 'tecnico') %}Ver detalle del rancho activo{% else %}Administrar Mi rancho{% endif %}
+    </a>
   </section>
+
+  {% if resumen %}
+  <section class="formulario-card" aria-label="Resumen del rancho activo">
+    <h2>Datos de {{ rancho_activo.nombre }}</h2>
+    <div class="grid-metricas">
+      <div class="metrica-caja">
+        <strong>{{ resumen.animales | length }}</strong>
+        <span>Animales</span>
+      </div>
+      <div class="metrica-caja">
+        <strong>{{ resumen.partos | length }}</strong>
+        <span>Partos</span>
+      </div>
+      <div class="metrica-caja">
+        <strong>{{ resumen.pesajes | length }}</strong>
+        <span>Pesajes</span>
+      </div>
+    </div>
+
+    <h3>Animales activos</h3>
+    {% if resumen.animales %}
+    <ul class="lista-resumen">
+      {% for a in resumen.animales %}
+      <li>
+        <strong>Folio {{ a.folio }}</strong>{% if a.arete %} · Arete {{ a.arete }}{% endif %}
+        <span>{{ a.sexo | capitalize }}{% if a.etapa %} · {{ a.etapa }}{% endif %}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="texto-vacio">Sin animales registrados en este rancho.</p>
+    {% endif %}
+
+    <h3>Partos registrados</h3>
+    {% if resumen.partos %}
+    <ul class="lista-resumen">
+      {% for p in resumen.partos %}
+      <li>
+        <strong>Madre {{ p.madre_folio }}</strong> · {{ p.fecha_parto }}
+        <span>{{ p.crias_nacidas }} nacidas{% if p.crias_vivas is not none %} ({{ p.crias_vivas }} vivas){% endif %}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="texto-vacio">Sin partos registrados en este rancho.</p>
+    {% endif %}
+
+    <h3>Pesajes recientes</h3>
+    {% if resumen.pesajes %}
+    <ul class="lista-resumen">
+      {% for w in resumen.pesajes %}
+      <li>
+        <strong>Folio {{ w.animal_folio }}</strong> · {{ w.peso_kg }} kg
+        <span>{{ w.fecha }}{% if w.tipo %} · {{ w.tipo }}{% endif %}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="texto-vacio">Sin pesajes registrados en este rancho.</p>
+    {% endif %}
+  </section>
+  {% endif %}
 {% endblock %}

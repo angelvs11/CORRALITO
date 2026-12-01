@@ -78,3 +78,24 @@ def vista_protegida(usuario: Usuario = Depends(usuario_actual)):
     # usuario.rancho_id sirve para filtrar los datos del rancho
     ...
 ```
+
+### Uso de `rancho_activo_actual` en modulos multi-rancho (CORE-04)
+
+Para que las pantallas y endpoints funcionen automaticamente tanto para un `productor`/`trabajador` como para un usuario `asociacion`/`tecnico` que cambio de rancho en el selector del menu, usa `requiere_rancho_activo` (o `rancho_activo_actual`):
+
+```python
+from fastapi import APIRouter, Depends
+from app.core.security import requiere_rancho_activo, usuario_actual
+from app.models.rancho import Rancho
+from app.models.usuario import Usuario
+
+router = APIRouter()
+
+@router.get('/api/animales')
+def listar_animales(
+    usuario: Usuario = Depends(usuario_actual),
+    rancho: Rancho = Depends(requiere_rancho_activo),
+):
+    # Filtra siempre por rancho.rancho_id (respeta el selector activo)
+    ...
+```

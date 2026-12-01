@@ -1,23 +1,41 @@
-"""Rutas HTML ('Mi rancho') y API JSON para alta y administracion de ranchos (CORE-03)."""
+"""Rutas HTML y API JSON de ranchos, selector de rancho activo y resumen operativo (CORE-03 / CORE-04)."""
 import uuid
 from urllib.parse import parse_qs
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.core.plantillas import plantillas
-from app.core.security import usuario_actual
+from app.core.security import (
+    DURACION_SESION_SEGUNDOS,
+    NOMBRE_COOKIE_RANCHO_ACTIVO,
+    ROLES_MULTI_RANCHO,
+    crear_cookie_rancho_activo,
+    rancho_activo_actual,
+    requiere_rancho_activo,
+    usuario_actual,
+)
+from app.models.rancho import Rancho
 from app.models.usuario import Usuario
-from app.schemas.rancho import RanchoEntrada, RanchoSalida
+from app.schemas.rancho import (
+    RanchoEntrada,
+    RanchoSalida,
+    ResumenRanchoSalida,
+    SeleccionarRanchoEntrada,
+)
 from app.services.rancho_service import (
     ErrorRancho,
     PermisoRanchoDenegado,
+    RanchoNoEncontrado,
     actualizar_rancho_productor,
     crear_rancho_para_productor,
     listar_asociaciones,
     listar_ranchos_usuario,
     obtener_rancho_autorizado,
+    obtener_resumen_rancho,
+    validar_seleccion_rancho_activo,
 )
 
 router = APIRouter()
@@ -37,35 +55,94 @@ def _parsear_uuid_opcional(valor: str | None) -> uuid.UUID | None:
     try:
         return uuid.UUID(limpio)
     except ValueError as exc:
-        raise ErrorRancho('La asociacion seleccionada no es valida.') from exc
+        raise ErrorRancho('El identificador seleccionado no es valido.') from exc
 
 
-# --- Pantalla HTML mobile-first: "Mi rancho" ---
+def _establecer_cookie_rancho(response: Response, usuario: Usuario, rancho: Rancho) -> None:
+    """Guarda la cookie firmada con el rancho activo del usuario multi-rancho."""
+    token = crear_cookie_rancho_activo(usuario.usuario_id, rancho.rancho_id)
+    response.set_cookie(
+        key=NOMBRE_COOKIE_RANCHO_ACTIVO,
+        value=token,
+        max_age=DURACION_SESION_SEGUNDOS,
+        httponly=True,
+        samesite='lax',
+    )
+
+
+def _sanitizar_destino(siguiente: str | None) -> str:
+    """Permite solo redirecciones internas relativas (evita open redirect)."""
+    ruta = (siguiente or '').strip()
+    if not ruta or not ruta.startswith('/') or ruta.startswith('//'):
+        return '/'
+    return ruta
+
+
+# --- Selector de rancho activo en el menu (roles asociacion / tecnico) ---
+
+
+@router.post('/ranchos/seleccionar')
+async def seleccionar_rancho_activo_web(
+    request: Request,
+    usuario: Usuario = Depends(usuario_actual),
+    db: Session = Depends(get_db),
+):
+    """Cambia el rancho activo desde el selector del menu sin cerrar sesion.
+
+    Valida en el servidor que el usuario tenga rol asociacion/tecnico y que el rancho
+    este afiliado a su asociacion.
+    """
+    datos = await _leer_datos_formulario(request)
+    rancho_id_str = datos.get('rancho_id', '').strip()
+    destino = _sanitizar_destino(datos.get('siguiente', '/'))
+
+    try:
+        rancho_uuid = uuid.UUID(rancho_id_str)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail='El rancho seleccionado no es valido.',
+        ) from exc
+
+    try:
+        rancho = validar_seleccion_rancho_activo(db, usuario, rancho_uuid)
+    except PermisoRanchoDenegado as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
+    except RanchoNoEncontrado as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+    respuesta = RedirectResponse(url=destino, status_code=status.HTTP_303_SEE_OTHER)
+    _establecer_cookie_rancho(respuesta, usuario, rancho)
+    return respuesta
+
+
+# --- Pantalla HTML mobile-first: "Mi rancho" / "Rancho activo" ---
 
 
 @router.get('/ranchos/mi-rancho')
 def pantalla_mi_rancho(
     request: Request,
     usuario: Usuario = Depends(usuario_actual),
+    rancho_activo: Rancho | None = Depends(rancho_activo_actual),
     db: Session = Depends(get_db),
 ):
-    """Muestra la pantalla 'Mi rancho': solo el rancho propio para productor/trabajador."""
+    """Muestra 'Mi rancho' (productor/trabajador) o el rancho activo y afiliados (asociacion/tecnico)."""
     ranchos = listar_ranchos_usuario(db, usuario)
-    rancho_propio = ranchos[0] if ranchos else None
     asociaciones = listar_asociaciones(db)
+    resumen = obtener_resumen_rancho(db, rancho_activo) if rancho_activo is not None else None
 
     form = {
-        'nombre': rancho_propio.nombre if rancho_propio else '',
-        'domicilio': (rancho_propio.domicilio or '') if rancho_propio else '',
-        'municipio': (rancho_propio.municipio or '') if rancho_propio else '',
-        'estado_geografico': (rancho_propio.estado_geografico or '') if rancho_propio else '',
+        'nombre': rancho_activo.nombre if rancho_activo else '',
+        'domicilio': (rancho_activo.domicilio or '') if rancho_activo else '',
+        'municipio': (rancho_activo.municipio or '') if rancho_activo else '',
+        'estado_geografico': (rancho_activo.estado_geografico or '') if rancho_activo else '',
         'propietario': (
-            (rancho_propio.propietario or usuario.nombre)
-            if rancho_propio
+            (rancho_activo.propietario or usuario.nombre)
+            if rancho_activo
             else (usuario.nombre if usuario.rol == 'productor' else '')
         ),
-        'asociacion_id': str(rancho_propio.asociacion_id) if (rancho_propio and rancho_propio.asociacion_id) else '',
-        'dias_destete': str(rancho_propio.dias_destete) if rancho_propio else '75',
+        'asociacion_id': str(rancho_activo.asociacion_id) if (rancho_activo and rancho_activo.asociacion_id) else '',
+        'dias_destete': str(rancho_activo.dias_destete) if rancho_activo else '75',
     }
 
     return plantillas.TemplateResponse(
@@ -74,8 +151,11 @@ def pantalla_mi_rancho(
         {
             'usuario': usuario,
             'seccion_activa': 'mi_rancho',
-            'rancho': rancho_propio,
+            'rancho': rancho_activo,
+            'rancho_activo': rancho_activo,
+            'ranchos_disponibles': ranchos,
             'ranchos_lista': ranchos,
+            'resumen': resumen,
             'asociaciones': asociaciones,
             'form': form,
             'error': None,
@@ -88,13 +168,14 @@ def pantalla_mi_rancho(
 async def guardar_mi_rancho(
     request: Request,
     usuario: Usuario = Depends(usuario_actual),
+    rancho_activo: Rancho | None = Depends(rancho_activo_actual),
     db: Session = Depends(get_db),
 ):
     """Crea o actualiza el rancho propio del productor desde la pantalla 'Mi rancho'."""
     datos = await _leer_datos_formulario(request)
     asociaciones = listar_asociaciones(db)
     ranchos = listar_ranchos_usuario(db, usuario)
-    rancho_propio = ranchos[0] if ranchos else None
+    resumen = obtener_resumen_rancho(db, rancho_activo) if rancho_activo is not None else None
 
     nombre = datos.get('nombre', '')
     domicilio = datos.get('domicilio', '')
@@ -122,8 +203,8 @@ async def guardar_mi_rancho(
 
         asociacion_uuid = _parsear_uuid_opcional(asociacion_str)
 
-        if rancho_propio is None:
-            rancho_propio = crear_rancho_para_productor(
+        if rancho_activo is None:
+            rancho_activo = crear_rancho_para_productor(
                 db=db,
                 usuario=usuario,
                 nombre=nombre,
@@ -136,10 +217,10 @@ async def guardar_mi_rancho(
             )
             aviso = 'Tu rancho ha sido dado de alta correctamente.'
         else:
-            rancho_propio = actualizar_rancho_productor(
+            rancho_activo = actualizar_rancho_productor(
                 db=db,
                 usuario=usuario,
-                rancho_id=rancho_propio.rancho_id,
+                rancho_id=rancho_activo.rancho_id,
                 nombre=nombre,
                 domicilio=domicilio,
                 municipio=municipio,
@@ -150,15 +231,19 @@ async def guardar_mi_rancho(
             )
             aviso = 'Los datos de tu rancho se actualizaron correctamente.'
 
-        form['asociacion_id'] = str(rancho_propio.asociacion_id) if rancho_propio.asociacion_id else ''
+        form['asociacion_id'] = str(rancho_activo.asociacion_id) if rancho_activo.asociacion_id else ''
+        resumen = obtener_resumen_rancho(db, rancho_activo)
         return plantillas.TemplateResponse(
             request,
             'ranchos/mi_rancho.html',
             {
                 'usuario': usuario,
                 'seccion_activa': 'mi_rancho',
-                'rancho': rancho_propio,
-                'ranchos_lista': [rancho_propio],
+                'rancho': rancho_activo,
+                'rancho_activo': rancho_activo,
+                'ranchos_disponibles': [rancho_activo],
+                'ranchos_lista': [rancho_activo],
+                'resumen': resumen,
                 'asociaciones': asociaciones,
                 'form': form,
                 'error': None,
@@ -172,8 +257,11 @@ async def guardar_mi_rancho(
             {
                 'usuario': usuario,
                 'seccion_activa': 'mi_rancho',
-                'rancho': rancho_propio,
+                'rancho': rancho_activo,
+                'rancho_activo': rancho_activo,
+                'ranchos_disponibles': ranchos,
                 'ranchos_lista': ranchos,
+                'resumen': resumen,
                 'asociaciones': asociaciones,
                 'form': form,
                 'error': str(exc),
@@ -188,8 +276,11 @@ async def guardar_mi_rancho(
             {
                 'usuario': usuario,
                 'seccion_activa': 'mi_rancho',
-                'rancho': rancho_propio,
+                'rancho': rancho_activo,
+                'rancho_activo': rancho_activo,
+                'ranchos_disponibles': ranchos,
                 'ranchos_lista': ranchos,
+                'resumen': resumen,
                 'asociaciones': asociaciones,
                 'form': form,
                 'error': str(exc),
@@ -207,8 +298,44 @@ def api_listar_ranchos(
     usuario: Usuario = Depends(usuario_actual),
     db: Session = Depends(get_db),
 ):
-    """Lista los ranchos autorizados para el usuario en sesion (solo el suyo si es productor)."""
+    """Lista los ranchos autorizados para el usuario (propio o afiliados a su asociacion)."""
     return listar_ranchos_usuario(db, usuario)
+
+
+@router.get('/api/ranchos/activo', response_model=RanchoSalida)
+def api_obtener_rancho_activo(
+    rancho: Rancho = Depends(requiere_rancho_activo),
+):
+    """Devuelve el rancho activo actual del usuario en sesion."""
+    return rancho
+
+
+@router.post('/api/ranchos/activo', response_model=RanchoSalida)
+def api_seleccionar_rancho_activo(
+    entrada: SeleccionarRanchoEntrada,
+    response: Response,
+    usuario: Usuario = Depends(usuario_actual),
+    db: Session = Depends(get_db),
+):
+    """Cambia el rancho activo en sesion (validando rol asociacion/tecnico y afiliacion)."""
+    try:
+        rancho = validar_seleccion_rancho_activo(db, usuario, entrada.rancho_id)
+    except PermisoRanchoDenegado as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
+    except RanchoNoEncontrado as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+    _establecer_cookie_rancho(response, usuario, rancho)
+    return rancho
+
+
+@router.get('/api/ranchos/activo/resumen', response_model=ResumenRanchoSalida)
+def api_resumen_rancho_activo(
+    rancho: Rancho = Depends(requiere_rancho_activo),
+    db: Session = Depends(get_db),
+):
+    """Devuelve los datos, animales, partos y pesajes del rancho activo actual."""
+    return obtener_resumen_rancho(db, rancho)
 
 
 @router.post('/api/ranchos', response_model=RanchoSalida, status_code=status.HTTP_201_CREATED)
@@ -242,7 +369,7 @@ def api_obtener_rancho(
     usuario: Usuario = Depends(usuario_actual),
     db: Session = Depends(get_db),
 ):
-    """Devuelve el detalle de un rancho si pertenece al usuario (403 si es de otro productor)."""
+    """Devuelve el detalle de un rancho si esta autorizado para el usuario."""
     try:
         rancho = obtener_rancho_autorizado(db, usuario, rancho_id)
     except PermisoRanchoDenegado as exc:

@@ -158,3 +158,137 @@ main { padding: 16px 16px 32px; max-width: 540px; margin: 0 auto; }
 }
 .item-rancho h2 { margin: 0 0 6px; font-size: 20px; color: #2f6b3a; }
 .item-rancho p { margin: 4px 0; font-size: 15px; color: #334e68; }
+
+/* Selector de rancho activo para roles asociacion / tecnico */
+.barra-selector-rancho {
+  background: #e6f0e8;
+  border-bottom: 2px solid #b7d3be;
+  padding: 12px 16px;
+}
+.selector-rancho-form {
+  max-width: 900px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.selector-rancho-label {
+  font-size: 14px;
+  font-weight: bold;
+  color: #1f4d29;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.selector-rancho-controles {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+.selector-rancho-controles select {
+  flex: 1;
+  min-height: 48px;
+  padding: 10px 12px;
+  font-size: 17px;
+  font-weight: bold;
+  border: 2px solid #2f6b3a;
+  border-radius: 10px;
+  background: #fff;
+  color: #1f2933;
+}
+.btn-cambiar-rancho {
+  min-height: 48px;
+  padding: 10px 16px;
+  background: #2f6b3a;
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.grid-metricas {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin: 14px 0 18px;
+}
+.metrica-caja {
+  background: #f5f7f4;
+  border: 1px solid #cbd2d9;
+  border-radius: 12px;
+  padding: 12px 8px;
+  text-align: center;
+}
+.metrica-caja strong {
+  display: block;
+  font-size: 24px;
+  color: #2f6b3a;
+}
+.metrica-caja span {
+  font-size: 14px;
+  color: #52606d;
+}
+
+.seccion-operativa {
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid #e4e7eb;
+}
+.seccion-operativa h2, .formulario-card h2 {
+  margin: 0 0 12px;
+  font-size: 20px;
+  color: #1f2933;
+}
+.formulario-card h3 {
+  margin: 16px 0 8px;
+  font-size: 17px;
+  color: #2f6b3a;
+}
+.lista-resumen {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.lista-resumen li {
+  padding: 12px 14px;
+  border: 1px solid #e4e7eb;
+  border-radius: 12px;
+  background: #f9fafb;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.lista-resumen li span {
+  font-size: 15px;
+  color: #52606d;
+}
+.texto-vacio {
+  margin: 0 0 12px;
+  font-size: 15px;
+  color: #616e7c;
+}
+.badge-activo {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #dcfce7;
+  color: #166534;
+  font-size: 14px;
+  font-weight: bold;
+}
+
+@media (min-width: 768px) {
+  .selector-rancho-form {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .selector-rancho-controles {
+    min-width: 380px;
+  }
+}

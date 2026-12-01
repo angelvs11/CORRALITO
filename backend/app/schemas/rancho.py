@@ -1,6 +1,7 @@
-"""Esquemas Pydantic para alta, edicion y consulta de ranchos."""
+"""Esquemas Pydantic para alta, edicion, selector multi-rancho y resumen operativo."""
 import uuid
-from datetime import datetime
+from datetime import date, datetime
+from decimal import Decimal
 
 from pydantic import BaseModel, Field
 
@@ -14,6 +15,11 @@ class RanchoEntrada(BaseModel):
     propietario: str | None = Field(default=None, max_length=150)
     asociacion_id: uuid.UUID | None = None
     dias_destete: int = Field(default=75, ge=1, le=365)
+
+
+class SeleccionarRanchoEntrada(BaseModel):
+    """Peticion JSON para cambiar el rancho activo en sesion (roles asociacion/tecnico)."""
+    rancho_id: uuid.UUID
 
 
 class RanchoSalida(BaseModel):
@@ -30,3 +36,45 @@ class RanchoSalida(BaseModel):
     creado_en: datetime | None = None
 
     model_config = {'from_attributes': True}
+
+
+class AnimalResumenSalida(BaseModel):
+    """Resumen de animal activo dentro del rancho seleccionado."""
+    animal_id: uuid.UUID
+    folio: str
+    arete: str | None = None
+    sexo: str
+    etapa: str | None = None
+    estado_reproductivo: str | None = None
+    estado: str
+
+    model_config = {'from_attributes': True}
+
+
+class PartoResumenSalida(BaseModel):
+    """Resumen de parto/nacimiento registrado en el rancho seleccionado."""
+    nacimiento_id: uuid.UUID
+    madre_id: uuid.UUID
+    madre_folio: str | None = None
+    fecha_parto: date
+    crias_nacidas: int
+    crias_vivas: int | None = None
+    observaciones: str | None = None
+
+
+class PesajeResumenSalida(BaseModel):
+    """Resumen de pesaje registrado en el rancho seleccionado."""
+    pesaje_id: uuid.UUID
+    animal_id: uuid.UUID
+    animal_folio: str | None = None
+    fecha: date
+    peso_kg: Decimal
+    tipo: str | None = None
+
+
+class ResumenRanchoSalida(BaseModel):
+    """Vista consolidada del rancho activo: datos generales, animales, partos y pesajes."""
+    rancho: RanchoSalida
+    animales: list[AnimalResumenSalida]
+    partos: list[PartoResumenSalida]
+    pesajes: list[PesajeResumenSalida]
