@@ -2,7 +2,17 @@
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import CheckConstraint, Date, DateTime, ForeignKey, String, UniqueConstraint, Uuid, func
+from sqlalchemy import (
+    CheckConstraint,
+    Date,
+    DateTime,
+    ForeignKey,
+    String,
+    UniqueConstraint,
+    Uuid,
+    func,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.db import Base
@@ -34,6 +44,8 @@ class Animal(Base):
     rancho_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('ranchos.rancho_id'), index=True)
     corral_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey('corrales.corral_id'), nullable=True)
     raza_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey('razas.raza_id'), nullable=True)
+    nacimiento_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey('nacimientos.nacimiento_id'), nullable=True, index=True)
     folio: Mapped[str] = mapped_column(String(50))
     arete: Mapped[str | None] = mapped_column(String(50))
     siniiga: Mapped[str | None] = mapped_column(String(50), index=True)
@@ -46,7 +58,7 @@ class Animal(Base):
         ForeignKey('animales.animal_id'), nullable=True, index=True)
 
     # Tres columnas separadas (regla de AGENTS.md)
-    estado: Mapped[str] = mapped_column(String(10), default='activo')
+    estado: Mapped[str] = mapped_column(String(10), default='activo', server_default=text("'activo'"))
     etapa: Mapped[str | None] = mapped_column(String(30))  # etapa de vida
     estado_reproductivo: Mapped[str | None] = mapped_column(String(30))  # lactancia, etc.
 
@@ -63,6 +75,7 @@ class Animal(Base):
     rancho = relationship('Rancho')
     corral = relationship('Corral')
     raza = relationship('Raza')
+    nacimiento = relationship('Nacimiento', foreign_keys=[nacimiento_id])
     motivo_baja = relationship('MotivoBaja')
     madre = relationship('Animal', foreign_keys=[madre_id], remote_side=[animal_id])
     padre = relationship('Animal', foreign_keys=[padre_id], remote_side=[animal_id])

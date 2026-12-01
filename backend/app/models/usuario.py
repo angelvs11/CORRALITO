@@ -2,7 +2,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, String, Uuid, func
+from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, String, Uuid, func, true
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.db import Base
@@ -29,7 +29,7 @@ class Usuario(Base):
     correo: Mapped[str] = mapped_column(String(200), unique=True)
     contrasena_hash: Mapped[str] = mapped_column(String(255))  # bcrypt (passlib)
     rol: Mapped[str] = mapped_column(String(20))
-    activo: Mapped[bool] = mapped_column(Boolean, default=True)
+    activo: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     creado_en: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     rancho = relationship('Rancho')
