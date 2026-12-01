@@ -1,6 +1,12 @@
 {% extends 'base.html' %}
-{% block titulo %}OviApp - Inicio{% endblock %}
+{% block titulo %}Corralito - Inicio{% endblock %}
 {% block contenido %}
-  <h1>Bienvenido a OviApp</h1>
-  <p>Gestion de tu rancho ovino desde el celular.</p>
+  <section class="tarjeta-bienvenida">
+    <h1>Hola, {{ usuario.nombre }}</h1>
+    <p class="subtitulo">
+      Rol: <strong>{{ usuario.rol | capitalize }}</strong>
+      {% if usuario.rancho %} · {{ usuario.rancho.nombre }}{% endif %}
+    </p>
+    <p>Bienvenido a OviApp. Gestion de tu rancho ovino desde el celular.</p>
+  </section>
 {% endblock %}
