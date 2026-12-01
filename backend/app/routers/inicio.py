@@ -14,5 +14,5 @@ def inicio(request: Request, usuario: Usuario = Depends(usuario_actual)):
     return plantillas.TemplateResponse(
         request,
         'inicio/inicio.html',
-        {'usuario': usuario},
+        {'usuario': usuario, 'seccion_activa': 'inicio'},
     )

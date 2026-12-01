@@ -106,7 +106,11 @@ def registrar_usuario(
     rancho_asignado = rancho_id
     if rol_limpio == 'productor' and rancho_asignado is None:
         titulo_rancho = (nombre_rancho or '').strip() or f'Rancho de {nombre_limpio}'
-        nuevo_rancho = Rancho(nombre=titulo_rancho, asociacion_id=asociacion_id)
+        nuevo_rancho = Rancho(
+            nombre=titulo_rancho,
+            propietario=nombre_limpio,
+            asociacion_id=asociacion_id,
+        )
         db.add(nuevo_rancho)
         db.flush()
         rancho_asignado = nuevo_rancho.rancho_id
@@ -146,8 +150,10 @@ def sembrar_usuarios_prueba(db: Session) -> list[Usuario]:
     if rancho is None:
         rancho = Rancho(
             nombre='Rancho La Esperanza',
+            domicilio='Camino Real a Los Altos km 4.5',
             municipio='Zapotlanejo',
             estado_geografico='Jalisco',
+            propietario='Samuel Gonzalez',
             asociacion_id=asociacion.asociacion_id,
         )
         db.add(rancho)
