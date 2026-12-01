@@ -7,6 +7,7 @@ Table agrotech.animales {
   rancho_id uuid [not null]
   corral_id uuid
   raza_id uuid
+  nacimiento_id uuid
   folio varchar(50) [not null]
   arete varchar(50)
   siniiga varchar(50)
@@ -222,6 +223,7 @@ Table agrotech.usuarios {
 Ref: agrotech.animales.corral_id > agrotech.corrales.corral_id
 Ref: agrotech.animales.madre_id > agrotech.animales.animal_id
 Ref: agrotech.animales.motivo_baja_id > agrotech.motivos_baja.motivo_baja_id
+Ref: agrotech.animales.nacimiento_id > agrotech.nacimientos.nacimiento_id
 Ref: agrotech.animales.padre_id > agrotech.animales.animal_id
 Ref: agrotech.animales.rancho_id > agrotech.ranchos.rancho_id
 Ref: agrotech.animales.raza_id > agrotech.razas.raza_id

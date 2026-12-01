@@ -2,7 +2,18 @@
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import CheckConstraint, Date, DateTime, ForeignKey, Integer, String, Text, Uuid, func
+from sqlalchemy import (
+    CheckConstraint,
+    Date,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    Uuid,
+    func,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.db import Base
@@ -29,7 +40,8 @@ class Nacimiento(Base):
     padre_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey('animales.animal_id'), nullable=True)
     fecha_parto: Mapped[date] = mapped_column(Date, index=True)
-    crias_nacidas: Mapped[int] = mapped_column(Integer, default=1)  # prolificidad = crias / partos
+    crias_nacidas: Mapped[int] = mapped_column(
+        Integer, default=1, server_default=text('1'))  # prolificidad = crias / partos
     crias_vivas: Mapped[int | None] = mapped_column(Integer)
     fecha_destete: Mapped[date | None] = mapped_column(Date)  # se llena al confirmar el destete
     foto_url: Mapped[str | None] = mapped_column(String(500))
