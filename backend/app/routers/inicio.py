@@ -7,6 +7,7 @@ from app.core.plantillas import plantillas
 from app.core.security import rancho_activo_actual, usuario_actual
 from app.models.rancho import Rancho
 from app.models.usuario import Usuario
+from app.services.desecho import alertas_desecho
 from app.services.rancho_service import obtener_resumen_rancho
 
 router = APIRouter()
@@ -21,6 +22,8 @@ def inicio(
 ):
     """Pantalla principal: muestra el resumen (animales, partos y pesajes) del rancho activo."""
     resumen = obtener_resumen_rancho(db, rancho_activo) if rancho_activo is not None else None
+    # IND-04: contador de hembras para revisar desecho
+    por_desechar = len(alertas_desecho(db, rancho_activo)) if rancho_activo is not None else None
     return plantillas.TemplateResponse(
         request,
         'inicio/inicio.html',
@@ -29,5 +32,6 @@ def inicio(
             'seccion_activa': 'inicio',
             'rancho_activo': rancho_activo,
             'resumen': resumen,
+            'por_desechar': por_desechar,
         },
     )
