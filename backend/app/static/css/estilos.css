@@ -550,3 +550,20 @@ main { padding: 16px 16px 32px; max-width: 540px; margin: 0 auto; }
   font-size: 15px;
   font-weight: 600;
 }
+
+/* Bajas y alerta de mortalidad (IND-03) */
+.filtros-bajas {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+.tarjeta-baja {
+  border-left: 6px solid #9aa5b1;
+  opacity: 0.95;
+}
+.alerta-mortalidad {
+  font-size: 17px;
+}
+a.btn-peligro {
+  text-decoration: none;
+}

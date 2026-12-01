@@ -30,6 +30,7 @@ from app.services.animal_service import (
     listar_candidatos_parentesco,
     obtener_animal_del_rancho,
 )
+from app.services.bajas_service import ETIQUETAS_TIPO, crias_de_madre, historial_bajas_animal
 
 router = APIRouter()
 
@@ -248,6 +249,9 @@ def ver_ficha_animal_web(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
 
     ficha = construir_ficha_animal(animal)
+    crias = None
+    if animal.sexo == 'hembra':
+        crias = crias_de_madre(db, rancho.rancho_id, animal.animal_id, rancho.dias_destete or 75)
     return plantillas.TemplateResponse(
         request,
         'animales/ficha.html',
@@ -257,6 +261,11 @@ def ver_ficha_animal_web(
             'rancho_activo': rancho,
             'ficha': ficha,
             'puede_editar': tiene_permiso(usuario, 'editar'),
+            # IND-03: historial de bajas y crias (incluye las dadas de baja) para evaluar a la madre
+            'puede_capturar': tiene_permiso(usuario, 'capturar'),
+            'historial_bajas': historial_bajas_animal(db, rancho.rancho_id, animal.animal_id),
+            'crias': crias,
+            'etiquetas_tipo': ETIQUETAS_TIPO,
         },
     )
 

@@ -1,0 +1,85 @@
+{% extends 'base.html' %}
+{% block titulo %}Corralito - Bajas{% endblock %}
+{% block contenido %}
+  <section class="formulario-card">
+    <div class="cabecera-seccion">
+      <div>
+        <h1>Bajas</h1>
+        <p class="subtitulo">{{ rancho_activo.nombre }} · Muertes, ventas y desechos. Los animales no se borran.</p>
+      </div>
+      {% if puede_capturar %}
+      <a href="/bajas/nueva" class="btn-primario">+ Registrar baja</a>
+      {% endif %}
+    </div>
+
+    {% if mortalidad.alerta %}
+    <div class="alerta-error alerta-mortalidad" role="alert" data-alerta="mortalidad">
+      ⚠ Mortalidad al nacimiento de {{ mortalidad.porcentaje }} %: pasa la meta de {{ mortalidad.meta_porcentaje }} %.
+      Revisa las causas de muerte de las crias y a sus madres.
+    </div>
+    {% endif %}
+
+    <div class="grid-metricas">
+      <div class="metrica-caja">
+        <strong>{% if mortalidad.porcentaje is not none %}{{ mortalidad.porcentaje }} %{% else %}Sin datos{% endif %}</strong>
+        <span>Mortalidad al nacimiento</span>
+      </div>
+      <div class="metrica-caja">
+        <strong>{{ mortalidad.crias_muertas }} / {{ mortalidad.crias_nacidas }}</strong>
+        <span>Crias muertas / nacidas</span>
+      </div>
+      <div class="metrica-caja">
+        <strong>2–3 %</strong>
+        <span>Meta</span>
+      </div>
+    </div>
+    <p class="texto-vacio">Partos del {{ mortalidad.desde }} al {{ mortalidad.hasta }} (nacimiento a destete).</p>
+
+    <div class="filtros-bajas" role="group" aria-label="Filtrar por tipo de baja">
+      <a href="/bajas?desde={{ desde }}&hasta={{ hasta }}" class="chip-filtro {% if not filtro_tipo %}activo{% endif %}">Todas</a>
+      {% for tipo, etiqueta in etiquetas_tipo.items() %}
+      <a href="/bajas?tipo={{ tipo }}&desde={{ desde }}&hasta={{ hasta }}" class="chip-filtro {% if filtro_tipo == tipo %}activo{% endif %}">
+        {{ etiqueta }} ({{ conteo[tipo] }})
+      </a>
+      {% endfor %}
+    </div>
+
+    <form method="get" action="/bajas" class="formulario-columna" style="margin-top: 14px;">
+      <input type="hidden" name="tipo" value="{{ filtro_tipo }}">
+      <label class="campo">
+        <span>Desde</span>
+        <input type="date" name="desde" value="{{ desde }}">
+      </label>
+      <label class="campo">
+        <span>Hasta</span>
+        <input type="date" name="hasta" value="{{ hasta }}">
+      </label>
+      <button type="submit" class="btn-secundario">Filtrar por fecha</button>
+    </form>
+  </section>
+
+  <section class="lista-animales-cards">
+    {% if bajas %}
+      {% for b in bajas %}
+      <a href="/animales/{{ b.animal_id }}" class="tarjeta-animal tarjeta-baja">
+        <div class="tarjeta-animal-top">
+          <strong>Folio {{ b.folio }}</strong>
+          <span class="badge-inactivo">{{ b.tipo_etiqueta }}</span>
+        </div>
+        <p class="tarjeta-animal-meta">
+          {{ b.fecha }} · {{ b.causa or 'Sin causa' }}{% if b.detalle %} · {{ b.detalle }}{% endif %}
+        </p>
+        {% if b.tipo == 'vendido' and (b.precio is not none or b.comprador) %}
+        <p class="tarjeta-animal-siniiga">
+          {% if b.precio is not none %}${{ '%.2f' | format(b.precio) }}{% endif %}{% if b.comprador %} · {{ b.comprador }}{% endif %}
+        </p>
+        {% endif %}
+      </a>
+      {% endfor %}
+    {% else %}
+      <section class="formulario-card">
+        <p class="texto-vacio">No hay bajas con ese filtro en {{ rancho_activo.nombre }}.</p>
+      </section>
+    {% endif %}
+  </section>
+{% endblock %}
