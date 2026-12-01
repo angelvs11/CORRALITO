@@ -1,0 +1,74 @@
+{% extends 'base.html' %}
+{% block titulo %}Corralito - Crear cuenta{% endblock %}
+{% block contenido %}
+  <section class="formulario-card">
+    <h1>Crear cuenta</h1>
+    <p class="subtitulo">Registra tu acceso para comenzar a gestionar tu rebano.</p>
+
+    {% if error %}
+    <div class="alerta-error" role="alert">{{ error }}</div>
+    {% endif %}
+
+    <form method="post" action="/auth/registro" class="formulario-columna">
+      <label class="campo">
+        <span>Nombre completo</span>
+        <input
+          type="text"
+          name="nombre"
+          value="{{ form.nombre }}"
+          placeholder="Ej. Samuel Gonzalez"
+          required
+          minlength="2"
+        >
+      </label>
+
+      <label class="campo">
+        <span>Correo</span>
+        <input
+          type="email"
+          name="correo"
+          value="{{ form.correo }}"
+          placeholder="correo@ejemplo.com"
+          required
+        >
+      </label>
+
+      <label class="campo">
+        <span>Contrasena (minimo 6 caracteres)</span>
+        <input
+          type="password"
+          name="contrasena"
+          placeholder="••••••••"
+          required
+          minlength="6"
+        >
+      </label>
+
+      <label class="campo">
+        <span>Rol en el sistema</span>
+        <select name="rol">
+          <option value="productor" {% if form.rol == 'productor' %}selected{% endif %}>Productor / Dueno</option>
+          <option value="trabajador" {% if form.rol == 'trabajador' %}selected{% endif %}>Trabajador (cuenta rama)</option>
+          <option value="asociacion" {% if form.rol == 'asociacion' %}selected{% endif %}>Asociacion</option>
+          <option value="tecnico" {% if form.rol == 'tecnico' %}selected{% endif %}>Tecnico / Veterinario</option>
+        </select>
+      </label>
+
+      <label class="campo">
+        <span>Nombre del rancho (si eres productor)</span>
+        <input
+          type="text"
+          name="nombre_rancho"
+          value="{{ form.nombre_rancho }}"
+          placeholder="Ej. Rancho La Esperanza"
+        >
+      </label>
+
+      <button type="submit" class="btn-primario">Registrarme y entrar</button>
+    </form>
+
+    <div class="enlace-alterno">
+      <a href="/auth/login" class="btn-secundario">Ya tengo cuenta · Iniciar sesion</a>
+    </div>
+  </section>
+{% endblock %}

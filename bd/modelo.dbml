@@ -1,0 +1,254 @@
+// Modelo de datos Corralito / OviApp (AgroTech) - esquema agrotech
+// Importar en https://dbdiagram.io (Import > From DBML) y exportar a PNG
+// Generado desde los modelos de backend/app/models (CORE-01)
+
+Table agrotech.animales {
+  animal_id uuid [pk]
+  rancho_id uuid [not null]
+  corral_id uuid
+  raza_id uuid
+  folio varchar(50) [not null]
+  arete varchar(50)
+  siniiga varchar(50)
+  sexo varchar(10) [not null]
+  color varchar(50)
+  fecha_nacimiento date
+  madre_id uuid
+  padre_id uuid
+  estado varchar(10) [not null, default: 'activo']
+  etapa varchar(30)
+  estado_reproductivo varchar(30)
+  criador varchar(150)
+  propietario varchar(150)
+  motivo_ingreso varchar(100)
+  foto_url varchar(500)
+  fecha_baja date
+  motivo_baja_id uuid
+  creado_en timestamptz [not null, default: `now()`]
+  Note: '''
+  UNIQUE uq_animales_rancho_folio: (rancho_id, folio)
+  CHECK ck_animales_baja_despues_de_nacer: fecha_baja IS NULL OR fecha_nacimiento IS NULL OR fecha_baja >= fecha_nacimiento
+  CHECK ck_animales_estado: estado IN ('activo', 'vendido', 'muerto', 'desecho')
+  CHECK ck_animales_sexo: sexo IN ('hembra', 'macho')
+  CHECK ck_animales_no_es_su_madre: madre_id IS NULL OR madre_id <> animal_id
+  UNIQUE uq_animales_rancho_arete: (rancho_id, arete)
+  CHECK ck_animales_no_es_su_padre: padre_id IS NULL OR padre_id <> animal_id
+  '''
+}
+
+Table agrotech.asociaciones {
+  asociacion_id uuid [pk]
+  nombre varchar(150) [not null, unique]
+  creado_en timestamptz [not null, default: `now()`]
+}
+
+Table agrotech.bajas {
+  baja_id uuid [pk]
+  rancho_id uuid [not null]
+  animal_id uuid [not null]
+  motivo_baja_id uuid
+  fecha date [not null]
+  tipo varchar(10) [not null]
+  detalle varchar(None)
+  precio numeric(10,2)
+  comprador varchar(150)
+  registrado_por uuid
+  creado_en timestamptz [not null, default: `now()`]
+  Note: '''
+  CHECK ck_bajas_precio_no_negativo: precio IS NULL OR precio >= 0
+  CHECK ck_bajas_tipo: tipo IN ('vendido', 'muerto', 'desecho')
+  '''
+}
+
+Table agrotech.bitacora_correcciones {
+  bitacora_correccion_id uuid [pk]
+  rancho_id uuid [not null]
+  usuario_id uuid [not null]
+  tabla varchar(60) [not null]
+  registro_id uuid [not null]
+  campo varchar(60) [not null]
+  valor_anterior varchar(None)
+  valor_nuevo varchar(None)
+  motivo varchar(None) [not null]
+  foto_evidencia_url varchar(500)
+  fecha timestamptz [not null, default: `now()`]
+}
+
+Table agrotech.corrales {
+  corral_id uuid [pk]
+  rancho_id uuid [not null]
+  nombre varchar(100) [not null]
+  descripcion varchar(255)
+  Note: '''
+  UNIQUE uq_corrales_rancho_nombre: (rancho_id, nombre)
+  '''
+}
+
+Table agrotech.eventos_sanitarios {
+  evento_sanitario_id uuid [pk]
+  rancho_id uuid [not null]
+  animal_id uuid [not null]
+  tipo_evento_sanitario_id uuid [not null]
+  fecha date [not null]
+  producto varchar(150)
+  dosis varchar(80)
+  fecha_proxima date
+  observaciones varchar(None)
+  registrado_por uuid
+  creado_en timestamptz [not null, default: `now()`]
+  Note: '''
+  CHECK ck_eventos_sanitarios_proxima_despues: fecha_proxima IS NULL OR fecha_proxima >= fecha
+  '''
+}
+
+Table agrotech.formulas {
+  formula_id uuid [pk]
+  rancho_id uuid [not null]
+  nombre varchar(150) [not null]
+  descripcion varchar(255)
+  creado_en timestamptz [not null, default: `now()`]
+}
+
+Table agrotech.formulas_ingredientes {
+  formula_ingrediente_id uuid [pk]
+  rancho_id uuid [not null]
+  formula_id uuid [not null]
+  ingrediente_id uuid [not null]
+  porcentaje numeric(5,2) [not null]
+  Note: '''
+  UNIQUE uq_formula_ingrediente: (formula_id, ingrediente_id)
+  CHECK ck_formulas_ingredientes_porcentaje: porcentaje BETWEEN 0 AND 100
+  '''
+}
+
+Table agrotech.ingredientes {
+  ingrediente_id uuid [pk]
+  nombre varchar(100) [not null, unique]
+  proteina_pct numeric(5,2) [not null]
+  Note: '''
+  CHECK ck_ingredientes_proteina_pct: proteina_pct BETWEEN 0 AND 100
+  '''
+}
+
+Table agrotech.motivos_baja {
+  motivo_baja_id uuid [pk]
+  nombre varchar(100) [not null, unique]
+}
+
+Table agrotech.nacimientos {
+  nacimiento_id uuid [pk]
+  rancho_id uuid [not null]
+  madre_id uuid [not null]
+  padre_id uuid
+  fecha_parto date [not null]
+  crias_nacidas int [not null, default: 1]
+  crias_vivas int
+  fecha_destete date
+  foto_url varchar(500)
+  observaciones varchar(None)
+  registrado_por uuid
+  creado_en timestamptz [not null, default: `now()`]
+  Note: '''
+  CHECK ck_nacimientos_crias_vivas: crias_vivas IS NULL OR (crias_vivas >= 0 AND crias_vivas <= crias_nacidas)
+  CHECK ck_nacimientos_destete_despues_del_parto: fecha_destete IS NULL OR fecha_destete > fecha_parto
+  CHECK ck_nacimientos_crias_nacidas: crias_nacidas BETWEEN 1 AND 5
+  '''
+}
+
+Table agrotech.pesajes {
+  pesaje_id uuid [pk]
+  rancho_id uuid [not null]
+  animal_id uuid [not null]
+  fecha date [not null]
+  peso_kg numeric(6,2) [not null]
+  tipo varchar(30)
+  registrado_por uuid
+  creado_en timestamptz [not null, default: `now()`]
+  Note: '''
+  CHECK ck_pesajes_peso_positivo: peso_kg > 0
+  '''
+}
+
+Table agrotech.precios_ingredientes {
+  precio_ingrediente_id uuid [pk]
+  rancho_id uuid [not null]
+  ingrediente_id uuid [not null]
+  precio_kg numeric(10,2) [not null]
+  Note: '''
+  UNIQUE uq_precios_rancho_ingrediente: (rancho_id, ingrediente_id)
+  CHECK ck_precios_ingredientes_precio_no_negativo: precio_kg >= 0
+  '''
+}
+
+Table agrotech.ranchos {
+  rancho_id uuid [pk]
+  asociacion_id uuid
+  nombre varchar(150) [not null]
+  municipio varchar(100)
+  estado_geografico varchar(100)
+  dias_destete int [not null, default: 75]
+  activo boolean [not null, default: true]
+  creado_en timestamptz [not null, default: `now()`]
+  Note: '''
+  CHECK ck_ranchos_dias_destete_positivo: dias_destete > 0
+  '''
+}
+
+Table agrotech.razas {
+  raza_id uuid [pk]
+  nombre varchar(80) [not null, unique]
+}
+
+Table agrotech.tipos_evento_sanitario {
+  tipo_evento_sanitario_id uuid [pk]
+  nombre varchar(80) [not null, unique]
+}
+
+Table agrotech.usuarios {
+  usuario_id uuid [pk]
+  rancho_id uuid
+  asociacion_id uuid
+  nombre varchar(150) [not null]
+  correo varchar(200) [not null, unique]
+  contrasena_hash varchar(255) [not null]
+  rol varchar(20) [not null]
+  activo boolean [not null, default: true]
+  creado_en timestamptz [not null, default: `now()`]
+  Note: '''
+  CHECK ck_usuarios_rol: rol IN ('productor', 'trabajador', 'asociacion', 'tecnico')
+  '''
+}
+
+Ref: agrotech.animales.corral_id > agrotech.corrales.corral_id
+Ref: agrotech.animales.madre_id > agrotech.animales.animal_id
+Ref: agrotech.animales.motivo_baja_id > agrotech.motivos_baja.motivo_baja_id
+Ref: agrotech.animales.padre_id > agrotech.animales.animal_id
+Ref: agrotech.animales.rancho_id > agrotech.ranchos.rancho_id
+Ref: agrotech.animales.raza_id > agrotech.razas.raza_id
+Ref: agrotech.bajas.animal_id > agrotech.animales.animal_id
+Ref: agrotech.bajas.motivo_baja_id > agrotech.motivos_baja.motivo_baja_id
+Ref: agrotech.bajas.rancho_id > agrotech.ranchos.rancho_id
+Ref: agrotech.bajas.registrado_por > agrotech.usuarios.usuario_id
+Ref: agrotech.bitacora_correcciones.rancho_id > agrotech.ranchos.rancho_id
+Ref: agrotech.bitacora_correcciones.usuario_id > agrotech.usuarios.usuario_id
+Ref: agrotech.corrales.rancho_id > agrotech.ranchos.rancho_id
+Ref: agrotech.eventos_sanitarios.animal_id > agrotech.animales.animal_id
+Ref: agrotech.eventos_sanitarios.rancho_id > agrotech.ranchos.rancho_id
+Ref: agrotech.eventos_sanitarios.registrado_por > agrotech.usuarios.usuario_id
+Ref: agrotech.eventos_sanitarios.tipo_evento_sanitario_id > agrotech.tipos_evento_sanitario.tipo_evento_sanitario_id
+Ref: agrotech.formulas.rancho_id > agrotech.ranchos.rancho_id
+Ref: agrotech.formulas_ingredientes.formula_id > agrotech.formulas.formula_id
+Ref: agrotech.formulas_ingredientes.ingrediente_id > agrotech.ingredientes.ingrediente_id
+Ref: agrotech.formulas_ingredientes.rancho_id > agrotech.ranchos.rancho_id
+Ref: agrotech.nacimientos.madre_id > agrotech.animales.animal_id
+Ref: agrotech.nacimientos.padre_id > agrotech.animales.animal_id
+Ref: agrotech.nacimientos.rancho_id > agrotech.ranchos.rancho_id
+Ref: agrotech.nacimientos.registrado_por > agrotech.usuarios.usuario_id
+Ref: agrotech.pesajes.animal_id > agrotech.animales.animal_id
+Ref: agrotech.pesajes.rancho_id > agrotech.ranchos.rancho_id
+Ref: agrotech.pesajes.registrado_por > agrotech.usuarios.usuario_id
+Ref: agrotech.precios_ingredientes.ingrediente_id > agrotech.ingredientes.ingrediente_id
+Ref: agrotech.precios_ingredientes.rancho_id > agrotech.ranchos.rancho_id
+Ref: agrotech.ranchos.asociacion_id > agrotech.asociaciones.asociacion_id
+Ref: agrotech.usuarios.asociacion_id > agrotech.asociaciones.asociacion_id
+Ref: agrotech.usuarios.rancho_id > agrotech.ranchos.rancho_id

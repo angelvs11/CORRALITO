@@ -17,7 +17,9 @@ target_metadata = Base.metadata
 
 def run_migrations_offline():
     """Genera el SQL sin conectarse a la BD."""
-    context.configure(url=config_app.database_url, target_metadata=target_metadata, literal_binds=True)
+    context.configure(
+        url=config_app.database_url, target_metadata=target_metadata,
+        literal_binds=True, include_schemas=True)
     with context.begin_transaction():
         context.run_migrations()
 
@@ -26,7 +28,9 @@ def run_migrations_online():
     """Aplica las migraciones conectandose a la BD."""
     engine = create_engine(config_app.database_url)
     with engine.connect() as conn:
-        context.configure(connection=conn, target_metadata=target_metadata)
+        # include_schemas: Alembic ve las tablas del esquema agrotech
+        context.configure(
+            connection=conn, target_metadata=target_metadata, include_schemas=True)
         with context.begin_transaction():
             context.run_migrations()
 
