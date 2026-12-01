@@ -1,0 +1,71 @@
+{% extends 'base.html' %}
+{% block titulo %}{{ formula.nombre }}{% endblock %}
+{% block contenido %}
+  <a href="/alimentacion?rancho_id={{ rancho.rancho_id }}" class="volver">&larr; Fórmulas</a>
+  <h1>{{ formula.nombre }}</h1>
+  {% if formula.descripcion %}<p class="subtitulo">{{ formula.descripcion }}</p>{% endif %}
+  {% if error %}<div class="alerta-error" id="resultado">{{ error }}</div>{% endif %}
+  {% if guardado %}<div class="alerta-ok" id="resultado">Cambio guardado en la fórmula.</div>{% endif %}
+
+  <div class="tarjeta resumen">
+    <div><small>Proteína</small><b>{{ '%.1f' % formula.proteina_pct }} %</b>
+      {% if formula.proteina_objetivo_pct %}<small>meta {{ '%.0f' % formula.proteina_objetivo_pct }} %</small>{% endif %}</div>
+    <div><small>Costo</small><b>{% if formula.costo_kg is not none %}${{ '%.2f' % formula.costo_kg }}{% else %}—{% endif %}</b><small>por kg</small></div>
+  </div>
+  {% if formula.ingredientes_sin_precio %}
+  <p class="ayuda">Falta precio de: {{ formula.ingredientes_sin_precio | join(', ') }}.
+    <a href="/alimentacion/ingredientes?rancho_id={{ rancho.rancho_id }}">Capturar precios</a></p>
+  {% endif %}
+
+  <h2>Ingredientes (por cada 100 kg)</h2>
+  {% for i in formula.ingredientes %}
+  <div class="tarjeta tarjeta-fila">
+    <span>{{ i.nombre }}<br><small>{{ '%.1f' % i.proteina_pct }} % proteína{% if i.precio_kg is not none %} · ${{ '%.2f' % i.precio_kg }}/kg{% endif %}</small></span>
+    <b>{{ '%g' % i.porcentaje }} kg</b>
+  </div>
+  {% endfor %}
+
+  <h2>Simulador: cambiar un ingrediente</h2>
+  <form method="post" action="/alimentacion/formulas/{{ formula.formula_id }}/simular" class="formulario-card formulario-columna">
+    {% set f = simulacion.form if simulacion else {} %}
+    <label class="campo">Quitar
+      <select name="ingrediente_sale_id" required>
+        {% for i in formula.ingredientes %}
+        <option value="{{ i.ingrediente_id }}" {% if f.sale == i.ingrediente_id|string %}selected{% endif %}>{{ i.nombre }} ({{ '%g' % i.porcentaje }} kg)</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="campo">Poner en su lugar
+      <select name="ingrediente_entra_id" required>
+        {% for ing in catalogo %}
+        <option value="{{ ing.ingrediente_id }}" {% if f.entra == ing.ingrediente_id|string %}selected{% endif %}>{{ ing.nombre }} ({{ '%.1f' % ing.proteina_pct }} %)</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="campo">¿Qué parte cambias? (%)
+      <input type="number" name="porcentaje_sustituido" min="1" max="100" step="any" value="{{ f.parte or 100 }}">
+    </label>
+    <button type="submit" name="accion" value="simular" class="btn-primario">Simular</button>
+  </form>
+
+  {% if simulacion %}
+  <div class="tarjeta" id="resultado">
+    <h3>{{ simulacion.ingrediente_sale }} &rarr; {{ simulacion.ingrediente_entra }}</h3>
+    <p>{{ '%g' % simulacion.kg_sustituidos_por_100kg }} kg de cada 100 kg</p>
+    <div class="comparacion">
+      <div><small>Antes</small><b>{{ '%.1f' % simulacion.antes.proteina_pct }} %</b><span>{% if simulacion.antes.costo_kg is not none %}${{ '%.2f' % simulacion.antes.costo_kg }}/kg{% else %}—{% endif %}</span></div>
+      <div><small>Después</small><b>{{ '%.1f' % simulacion.despues.proteina_pct }} %</b><span>{% if simulacion.despues.costo_kg is not none %}${{ '%.2f' % simulacion.despues.costo_kg }}/kg{% else %}—{% endif %}</span></div>
+    </div>
+    <p class="{% if simulacion.cumple_objetivo == false %}alerta-error{% else %}alerta-ok{% endif %}">{{ simulacion.mensaje }}</p>
+    {% if puede_formula %}
+    <form method="post" action="/alimentacion/formulas/{{ formula.formula_id }}/simular">
+      <input type="hidden" name="ingrediente_sale_id" value="{{ simulacion.form.sale }}">
+      <input type="hidden" name="ingrediente_entra_id" value="{{ simulacion.form.entra }}">
+      <input type="hidden" name="porcentaje_sustituido" value="{{ simulacion.form.parte }}">
+      <button type="submit" name="accion" value="guardar" class="btn-secundario">Guardar este cambio en la fórmula</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endif %}
+  {% include 'compartido/ir_a_resultado.html' %}
+{% endblock %}

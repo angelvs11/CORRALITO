@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+{% block titulo %}Alimentación - {{ rancho.nombre }}{% endblock %}
+{% block contenido %}
+  <h1>Alimentación</h1>
+  <p class="subtitulo">{{ rancho.nombre }}</p>
+  {% include 'compartido/selector_rancho.html' %}
+
+  <a class="btn-primario" href="/alimentacion/ingredientes?rancho_id={{ rancho.rancho_id }}">Granos y forrajes (precios)</a>
+
+  <h2>Fórmulas por etapa</h2>
+  <p class="ayuda">Toca una fórmula para ver sus ingredientes o simular un cambio de ingrediente.</p>
+  {% for f in formulas %}
+  <a class="tarjeta tarjeta-enlace" href="/alimentacion/formulas/{{ f.formula_id }}">
+    <div class="tarjeta-fila">
+      <strong>{{ f.nombre }}</strong>
+      {% if f.cumple_objetivo %}<span class="etiqueta etiqueta-ok">Proteína OK</span>
+      {% elif f.cumple_objetivo == false %}<span class="etiqueta etiqueta-alerta">Revisar proteína</span>{% endif %}
+    </div>
+    <div class="datos">
+      <span>Proteína <b>{{ '%.1f' % f.proteina_pct }} %</b>{% if f.proteina_objetivo_pct %} (meta {{ '%.0f' % f.proteina_objetivo_pct }} %){% endif %}</span>
+      <span>Costo <b>{% if f.costo_kg is not none %}${{ '%.2f' % f.costo_kg }}/kg{% else %}falta precio{% endif %}</b></span>
+    </div>
+  </a>
+  {% endfor %}
+{% endblock %}
