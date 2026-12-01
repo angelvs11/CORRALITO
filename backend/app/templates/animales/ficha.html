@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+{% block titulo %}Corralito - Ficha Folio {{ ficha.folio }}{% endblock %}
+{% block contenido %}
+  <article class="ficha-contenedor">
+    <div class="ficha-encabezado {% if ficha.sexo == 'hembra' %}encabezado-hembra{% else %}encabezado-macho{% endif %}">
+      <div class="ficha-encabezado-top">
+        <div>
+          <span class="ficha-etiqueta-acta">Acta de nacimiento · Resena</span>
+          <h1>Folio {{ ficha.folio }}</h1>
+        </div>
+        <span class="badge-sexo {% if ficha.sexo == 'hembra' %}badge-hembra{% else %}badge-macho{% endif %}">
+          {% if ficha.sexo == 'hembra' %}♀ HEMBRA{% else %}♂ MACHO{% endif %}
+        </span>
+      </div>
+
+      <div class="ficha-foto-caja">
+        {% if ficha.foto_url %}
+        <img src="{{ ficha.foto_url }}" alt="Foto del ovino Folio {{ ficha.folio }}" class="ficha-foto-img">
+        {% else %}
+        <div class="ficha-foto-placeholder">
+          <span>Sin fotografia registrada</span>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="formulario-card">
+      <dl class="lista-datos">
+        <div class="dato-fila"><dt>Folio interno</dt><dd>{{ ficha.folio }}</dd></div>
+        <div class="dato-fila"><dt>Arete</dt><dd>{{ ficha.arete or 'Sin arete' }}</dd></div>
+        <div class="dato-fila"><dt>Chip SINIIGA</dt><dd>{{ ficha.siniiga or 'No asignado' }}</dd></div>
+        <div class="dato-fila"><dt>Raza</dt><dd>{{ ficha.raza_nombre or 'Sin especificar' }}</dd></div>
+        <div class="dato-fila"><dt>Sexo</dt><dd>{{ ficha.sexo | capitalize }}</dd></div>
+        <div class="dato-fila"><dt>Color</dt><dd>{{ ficha.color or 'No especificado' }}</dd></div>
+        <div class="dato-fila"><dt>Fecha de nacimiento</dt><dd>{{ ficha.fecha_nacimiento or 'No registrada' }}</dd></div>
+        <div class="dato-fila"><dt>Edad calculada</dt><dd>{{ ficha.edad_texto }}</dd></div>
+        <div class="dato-fila"><dt>Madre</dt><dd>{{ ficha.madre_etiqueta }}</dd></div>
+        <div class="dato-fila"><dt>Padre</dt><dd>{{ ficha.padre_etiqueta }}</dd></div>
+        <div class="dato-fila"><dt>Motivo de ingreso</dt><dd>{{ (ficha.motivo_ingreso | capitalize) if ficha.motivo_ingreso else 'No especificado' }}</dd></div>
+        <div class="dato-fila"><dt>Criador</dt><dd>{{ ficha.criador or 'No especificado' }}</dd></div>
+        <div class="dato-fila"><dt>Propietario actual</dt><dd>{{ ficha.propietario or 'No especificado' }}</dd></div>
+        <div class="dato-fila"><dt>Etapa / Estado reproductivo</dt><dd>{{ ficha.etapa or '-' }}{% if ficha.estado_reproductivo %} · {{ ficha.estado_reproductivo }}{% endif %}</dd></div>
+        <div class="dato-fila"><dt>Campeonatos ganados</dt><dd>{{ ficha.campeonatos or 'Ninguno registrado' }}</dd></div>
+      </dl>
+
+      <div class="acciones-inicio" style="margin-top: 18px;">
+        {% if puede_editar %}
+        <a href="/animales/{{ ficha.animal_id }}/editar" class="btn-primario">Editar ficha</a>
+        {% endif %}
+        <a href="/animales" class="btn-secundario">Volver a inventario</a>
+      </div>
+    </div>
+  </article>
+{% endblock %}

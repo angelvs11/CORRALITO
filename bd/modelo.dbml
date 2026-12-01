@@ -10,7 +10,7 @@ Table agrotech.animales {
   nacimiento_id uuid
   folio varchar(50) [not null]
   arete varchar(50)
-  siniiga varchar(50)
+  siniiga varchar(50) [unique]
   sexo varchar(10) [not null]
   color varchar(50)
   fecha_nacimiento date
@@ -23,6 +23,7 @@ Table agrotech.animales {
   propietario varchar(150)
   motivo_ingreso varchar(100)
   foto_url varchar(500)
+  campeonatos text
   fecha_baja date
   motivo_baja_id uuid
   creado_en timestamptz [not null, default: `now()`]
@@ -33,6 +34,7 @@ Table agrotech.animales {
   CHECK ck_animales_sexo: sexo IN ('hembra', 'macho')
   CHECK ck_animales_no_es_su_madre: madre_id IS NULL OR madre_id <> animal_id
   UNIQUE uq_animales_rancho_arete: (rancho_id, arete)
+  UNIQUE uq_animales_siniiga: (siniiga)
   CHECK ck_animales_no_es_su_padre: padre_id IS NULL OR padre_id <> animal_id
   '''
 }
@@ -146,6 +148,7 @@ Table agrotech.nacimientos {
   crias_vivas int
   fecha_destete date
   foto_url varchar(500)
+  campeonatos text
   observaciones varchar(None)
   registrado_por uuid
   creado_en timestamptz [not null, default: `now()`]
