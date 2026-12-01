@@ -246,3 +246,38 @@ def requiere_roles(*roles_permitidos: str):
         return usuario
 
     return _verificar_rol
+
+
+PERMISOS_RAMA_VALIDOS = ('ver', 'capturar', 'editar', 'exportar')
+
+
+def tiene_permiso(usuario: Usuario, permiso: str) -> bool:
+    """Verifica en el servidor si el usuario posee el permiso solicitado.
+
+    - productor: siempre tiene todos los permisos sobre su rancho.
+    - trabajador (cuenta rama): depende de los permisos configurados por el dueno.
+    - asociacion / tecnico: conservan sus facultades de consulta/correccion.
+    """
+    if permiso not in PERMISOS_RAMA_VALIDOS:
+        return False
+    if usuario.rol == 'productor':
+        return True
+    if usuario.rol == 'trabajador':
+        return bool(getattr(usuario, f'permiso_{permiso}', False))
+    return bool(getattr(usuario, f'permiso_{permiso}', True))
+
+
+def requiere_permiso(permiso: str):
+    """Dependencia FastAPI que exige un permiso granular (ver, capturar, editar, exportar).
+
+    Devuelve HTTP 403 Forbidden si un trabajador intenta una accion no autorizada por el dueno.
+    """
+    def _verificar_permiso(usuario: Usuario = Depends(usuario_actual)) -> Usuario:
+        if not tiene_permiso(usuario, permiso):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f'Tu cuenta no tiene permiso para {permiso} en este rancho.',
+            )
+        return usuario
+
+    return _verificar_permiso

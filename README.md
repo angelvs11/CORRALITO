@@ -99,3 +99,25 @@ def listar_animales(
     # Filtra siempre por rancho.rancho_id (respeta el selector activo)
     ...
 ```
+
+### Uso de permisos de cuentas rama (`requiere_permiso`) (CORE-05)
+
+Para validar en el servidor que una cuenta rama (`trabajador`) tenga permiso de `ver`, `capturar`, `editar` o `exportar` (devolviendo `403 Forbidden` si no lo tiene), usa `requiere_permiso`:
+
+```python
+from fastapi import APIRouter, Depends
+from app.core.security import requiere_permiso, requiere_rancho_activo
+from app.models.rancho import Rancho
+from app.models.usuario import Usuario
+
+router = APIRouter()
+
+@router.put('/api/animales/{animal_id}')
+def editar_animal(
+    animal_id: str,
+    usuario: Usuario = Depends(requiere_permiso('editar')),
+    rancho: Rancho = Depends(requiere_rancho_activo),
+):
+    # Si un trabajador no tiene permiso de editar, FastAPI devuelve 403 automaticamente
+    ...
+```

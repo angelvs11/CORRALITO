@@ -292,3 +292,93 @@ main { padding: 16px 16px 32px; max-width: 540px; margin: 0 auto; }
     min-width: 380px;
   }
 }
+
+/* Mi equipo y permisos de cuentas rama (CORE-05) */
+.acciones-inicio {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.grupo-permisos {
+  border: 1px solid #cbd2d9;
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: #f9fafb;
+}
+.grupo-permisos legend {
+  font-weight: bold;
+  font-size: 16px;
+  color: #1f2933;
+  padding: 0 6px;
+}
+.check-permiso {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  font-size: 16px;
+  color: #1f2933;
+  cursor: pointer;
+}
+.check-permiso input[type="checkbox"] {
+  width: 24px;
+  height: 24px;
+  accent-color: #2f6b3a;
+  flex-shrink: 0;
+}
+
+.cabecera-trabajador {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.cabecera-trabajador h3 {
+  margin: 0 0 2px;
+  font-size: 19px;
+  color: #1f2933;
+}
+.cabecera-trabajador p {
+  margin: 0;
+  font-size: 14px;
+  color: #52606d;
+}
+
+.item-inactivo {
+  opacity: 0.78;
+  background: #f3f4f6;
+}
+.badge-inactivo {
+  display: inline-block;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #fee2e2;
+  color: #991b1b;
+  font-size: 14px;
+  font-weight: bold;
+}
+
+.form-estado-trabajador {
+  margin-top: 10px;
+}
+.btn-peligro {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 52px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  font-size: 17px;
+  font-weight: bold;
+  background: #fff;
+  color: #b91c1c;
+  border: 2px solid #dc2626;
+  cursor: pointer;
+}

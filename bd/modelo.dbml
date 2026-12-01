@@ -215,6 +215,10 @@ Table agrotech.usuarios {
   correo varchar(200) [not null, unique]
   contrasena_hash varchar(255) [not null]
   rol varchar(20) [not null]
+  permiso_ver boolean [not null, default: true]
+  permiso_capturar boolean [not null, default: true]
+  permiso_editar boolean [not null, default: true]
+  permiso_exportar boolean [not null, default: true]
   activo boolean [not null, default: true]
   creado_en timestamptz [not null, default: `now()`]
   Note: '''

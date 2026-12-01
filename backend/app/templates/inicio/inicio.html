@@ -8,10 +8,40 @@
       {% if rancho_activo %} · Rancho activo: <strong>{{ rancho_activo.nombre }}</strong>{% endif %}
     </p>
     <p>Bienvenido a OviApp. Gestion de tu rancho ovino desde el celular.</p>
-    <a href="/ranchos/mi-rancho" class="btn-primario">
-      {% if usuario.rol in ('asociacion', 'tecnico') %}Ver detalle del rancho activo{% else %}Administrar Mi rancho{% endif %}
-    </a>
+    <div class="acciones-inicio">
+      <a href="/ranchos/mi-rancho" class="btn-primario">
+        {% if usuario.rol in ('asociacion', 'tecnico') %}Ver detalle del rancho activo{% else %}Administrar Mi rancho{% endif %}
+      </a>
+      {% if usuario.rol == 'productor' %}
+      <a href="/equipo/mi-equipo" class="btn-secundario">Mi equipo (Cuentas rama)</a>
+      {% endif %}
+    </div>
   </section>
+
+  {% if rancho_activo and (usuario.rol == 'productor' or (usuario.rol == 'trabajador' and usuario.permiso_capturar)) %}
+  <section class="formulario-card" aria-label="Captura rapida en corral">
+    <h2>Captura rapida en corral</h2>
+    <p class="subtitulo">Los registros capturados aqui se guardan de inmediato en {{ rancho_activo.nombre }}.</p>
+    <form method="post" action="/equipo/capturas" class="formulario-columna">
+      <label class="campo">
+        <span>Folio del animal *</span>
+        <input type="text" name="folio" placeholder="Ej. 0205" required>
+      </label>
+      <label class="campo">
+        <span>Sexo *</span>
+        <select name="sexo">
+          <option value="hembra">Hembra</option>
+          <option value="macho">Macho</option>
+        </select>
+      </label>
+      <label class="campo">
+        <span>Arete (Opcional)</span>
+        <input type="text" name="arete" placeholder="Ej. 8910">
+      </label>
+      <button type="submit" class="btn-primario">+ Registrar animal</button>
+    </form>
+  </section>
+  {% endif %}
 
   {% if resumen %}
   <section class="formulario-card" aria-label="Resumen del rancho activo">
