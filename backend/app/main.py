@@ -6,7 +6,7 @@ from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.core.security import SesionRequerida
-from app.routers import auth, inicio, salud
+from app.routers import alimentacion, auth, destetes, inicio, salud, sanidad
 
 app = FastAPI(title='OviApp - Corralito')
 app.mount('/static', StaticFiles(directory=str(Path(__file__).parent / 'static')), name='static')
@@ -22,3 +22,6 @@ def manejar_sesion_requerida(request: Request, exc: SesionRequerida):
 app.include_router(salud.router)
 app.include_router(auth.router)
 app.include_router(inicio.router)
+app.include_router(alimentacion.router)
+app.include_router(destetes.router)
+app.include_router(sanidad.router)
