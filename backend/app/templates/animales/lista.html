@@ -1,0 +1,63 @@
+{% extends 'base.html' %}
+{% block titulo %}Corralito - Mis animales{% endblock %}
+{% block contenido %}
+  <section class="formulario-card">
+    <div class="cabecera-seccion">
+      <div>
+        <h1>Mis animales</h1>
+        <p class="subtitulo">{{ rancho_activo.nombre }} · {{ animales | length }} registrados</p>
+      </div>
+      {% if puede_capturar %}
+      <a href="/animales/nuevo" class="btn-primario">+ Nuevo animal</a>
+      {% endif %}
+    </div>
+
+    <form method="get" action="/animales" class="formulario-columna">
+      <label class="campo">
+        <span>Buscar por folio, arete o SINIIGA</span>
+        <input
+          type="text"
+          name="q"
+          value="{{ busqueda }}"
+          placeholder="Ej. 0142, 8841 o 484..."
+        >
+      </label>
+
+      <div class="filtros-sexo" role="group" aria-label="Filtrar por sexo">
+        <a href="/animales{% if busqueda %}?q={{ busqueda }}{% endif %}" class="chip-filtro {% if not filtro_sexo %}activo{% endif %}">Todos</a>
+        <a href="/animales?sexo=hembra{% if busqueda %}&q={{ busqueda }}{% endif %}" class="chip-filtro {% if filtro_sexo == 'hembra' %}activo{% endif %}">♀ Hembras</a>
+        <a href="/animales?sexo=macho{% if busqueda %}&q={{ busqueda }}{% endif %}" class="chip-filtro {% if filtro_sexo == 'macho' %}activo{% endif %}">♂ Machos</a>
+      </div>
+    </form>
+  </section>
+
+  <section class="lista-animales-cards">
+    {% if animales %}
+      {% for a in animales %}
+      <a href="/animales/{{ a.animal_id }}" class="tarjeta-animal {% if a.sexo == 'hembra' %}tarjeta-hembra{% else %}tarjeta-macho{% endif %}">
+        <div class="tarjeta-animal-top">
+          <strong>Folio {{ a.folio }}</strong>
+          <span class="badge-sexo {% if a.sexo == 'hembra' %}badge-hembra{% else %}badge-macho{% endif %}">
+            {% if a.sexo == 'hembra' %}♀ HEMBRA{% else %}♂ MACHO{% endif %}
+          </span>
+        </div>
+        <p class="tarjeta-animal-meta">
+          {% if a.arete %}Arete {{ a.arete }} · {% endif %}
+          {% if a.raza_nombre %}{{ a.raza_nombre }} · {% endif %}
+          {{ a.edad_texto }}
+        </p>
+        {% if a.siniiga %}
+        <p class="tarjeta-animal-siniiga">SINIIGA: {{ a.siniiga }}</p>
+        {% endif %}
+      </a>
+      {% endfor %}
+    {% else %}
+      <section class="formulario-card">
+        <p class="texto-vacio">No hay animales registrados con ese criterio en {{ rancho_activo.nombre }}.</p>
+        {% if puede_capturar %}
+        <a href="/animales/nuevo" class="btn-primario">Registrar primer animal</a>
+        {% endif %}
+      </section>
+    {% endif %}
+  </section>
+{% endblock %}
