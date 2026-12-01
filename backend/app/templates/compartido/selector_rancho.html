@@ -1,0 +1,13 @@
+{# Selector de rancho para Asociacion/Tecnico (ven varios ranchos). Incluir con: {% include 'compartido/selector_rancho.html' %} #}
+{% if ranchos and ranchos|length > 1 %}
+<form method="get" class="selector-rancho">
+  <label class="campo">Rancho
+    <select name="rancho_id" onchange="this.form.submit()">
+      {% for r in ranchos %}
+      <option value="{{ r.rancho_id }}" {% if rancho and r.rancho_id == rancho.rancho_id %}selected{% endif %}>{{ r.nombre }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <noscript><button type="submit" class="btn-secundario">Ver rancho</button></noscript>
+</form>
+{% endif %}
