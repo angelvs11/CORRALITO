@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+{% block titulo %}Corralito - Indicadores reproductivos{% endblock %}
+{% block contenido %}
+  <section class="formulario-card" aria-label="Indicadores reproductivos" data-pantalla="indicadores">
+    <a href="/" class="btn-secundario">&lsaquo; Volver al panel</a>
+    <h1>Indicadores reproductivos</h1>
+    <p class="subtitulo">{{ rancho_activo.nombre if rancho_activo else 'Sin rancho activo' }} · ultimo anio · formulas del Excel del Mtro. Melendez</p>
+
+    {% if datos %}
+    <div class="panel-lista">
+      <div class="panel-tarjeta panel-ok">
+        <strong>{{ pct(datos.porcentaje_prenez) if datos.porcentaje_prenez is not none else 'Sin datos' }}{% if datos.porcentaje_prenez is not none %} %{% endif %}</strong>
+        <span class="panel-tarjeta-titulo">Prenez</span>
+        <span class="panel-lineas"><span>{{ datos.conteos.prenadas }} prenadas / {{ datos.conteos.expuestas }} vientres</span></span>
+      </div>
+      <div class="panel-tarjeta panel-ok">
+        <strong>{{ pct(datos.porcentaje_partos) if datos.porcentaje_partos is not none else 'Sin datos' }}{% if datos.porcentaje_partos is not none %} %{% endif %}</strong>
+        <span class="panel-tarjeta-titulo">Partos</span>
+        <span class="panel-lineas"><span>{{ datos.conteos.paridas }} paridas / {{ datos.conteos.prenadas }} prenadas</span></span>
+      </div>
+      <div class="panel-tarjeta panel-ok">
+        <strong>{{ datos.prolificidad | round(2) if datos.prolificidad is not none else 'Sin datos' }}</strong>
+        <span class="panel-tarjeta-titulo">Prolificidad (crias por parto)</span>
+        <span class="panel-lineas"><span>{{ datos.conteos.crias_nacidas }} crias / {{ datos.conteos.paridas }} partos</span></span>
+      </div>
+      <div class="panel-tarjeta {{ 'panel-alerta' if datos.alerta_mortalidad else 'panel-ok' }}">
+        <strong>{{ pct(datos.porcentaje_crias_al_destete) if datos.porcentaje_crias_al_destete is not none else 'Sin datos' }}{% if datos.porcentaje_crias_al_destete is not none %} %{% endif %}</strong>
+        <span class="panel-tarjeta-titulo">Crias que llegan al destete</span>
+        <span class="panel-lineas"><span>{{ datos.conteos.crias_destetadas }} de {{ datos.conteos.crias_nacidas }} crias</span></span>
+        {% if datos.alerta_mortalidad %}<span class="panel-pie"><span class="panel-estado estado-alerta">Mortalidad arriba de la meta</span></span>{% endif %}
+      </div>
+    </div>
+    {% else %}
+    <p class="texto-vacio">Sin datos: faltan partos registrados o hembras gestantes en este rancho.</p>
+    {% endif %}
+  </section>
+{% endblock %}

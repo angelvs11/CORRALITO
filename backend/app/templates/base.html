@@ -6,7 +6,7 @@
   <title>{% block titulo %}OviApp · Corralito{% endblock %}</title>
   <link rel="stylesheet" href="/static/css/estilos.css">
 </head>
-<body>
+<body class="{% block clase_body %}{% endblock %}">
   <header>
     <div class="encabezado-marca">
       <span>Corralito</span>
@@ -64,7 +64,7 @@
     <a href="/bajas" class="{% if seccion_activa == 'bajas' %}activo{% endif %}">Bajas</a>
     <a href="#">Nacimientos</a>
     <a href="#">Pesajes</a>
-    <a href="#">Reportes</a>
+    <a href="/indicadores" class="{% if seccion_activa == 'reportes' %}activo{% endif %}">Reportes</a>
   </nav>
   {% endif %}
 
