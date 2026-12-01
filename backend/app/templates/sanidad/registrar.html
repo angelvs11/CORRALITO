@@ -1,0 +1,56 @@
+{% extends 'base.html' %}
+{% block titulo %}Registrar aplicación{% endblock %}
+{% block contenido %}
+  <a href="/sanidad?rancho_id={{ rancho.rancho_id }}" class="volver">&larr; Sanidad</a>
+  <h1>Registrar aplicación</h1>
+  <p class="subtitulo">{{ rancho.nombre }}</p>
+  {% if error %}<div class="alerta-error" id="resultado">{{ error }}</div>{% endif %}
+
+  <form method="post" action="/sanidad/registrar?rancho_id={{ rancho.rancho_id }}" class="formulario-card formulario-columna">
+    <label class="campo">¿Qué se aplicó?
+      <select name="tipo_evento_sanitario_id" required>
+        <option value="">Elige…</option>
+        {% for t in tipos %}
+        <option value="{{ t.tipo_evento_sanitario_id }}" {% if form.tipo == t.tipo_evento_sanitario_id|string %}selected{% endif %}>{{ t.nombre }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="campo">Fecha de aplicación
+      <input type="date" name="fecha" value="{{ form.fecha }}" required>
+    </label>
+    <label class="campo">Producto
+      <input type="text" name="producto" maxlength="150" value="{{ form.producto }}" placeholder="Ej. Ivermectina 1 %">
+    </label>
+    <label class="campo">Dosis
+      <input type="text" name="dosis" maxlength="80" value="{{ form.dosis }}" placeholder="Ej. 1 ml por 50 kg">
+    </label>
+    <label class="campo">Forma de aplicación
+      <select name="via_aplicacion">
+        <option value="">—</option>
+        {% for v in vias %}<option value="{{ v }}" {% if form.via == v %}selected{% endif %}>{{ v | capitalize }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="campo">Días de retiro (no vender a rastro)
+      <input type="number" name="dias_retiro" min="0" max="365" inputmode="numeric" value="{{ form.dias_retiro }}">
+    </label>
+    <label class="campo">Próxima aplicación (refuerzo)
+      <input type="date" name="fecha_proxima" value="{{ form.fecha_proxima }}">
+    </label>
+    <label class="campo">Observaciones
+      <input type="text" name="observaciones" maxlength="2000" value="{{ form.observaciones }}">
+    </label>
+
+    <fieldset class="lista-animales">
+      <legend>Animales ({{ animales | length }})</legend>
+      {% if not animales %}<p>No hay animales activos.</p>{% endif %}
+      {% for a in animales %}
+      <label class="check">
+        <input type="checkbox" name="animal_ids" value="{{ a.animal_id }}" {% if a.animal_id|string in form.animal_ids %}checked{% endif %}>
+        {{ a.folio }}{% if a.arete %} · {{ a.arete }}{% endif %}
+      </label>
+      {% endfor %}
+    </fieldset>
+    <button type="submit" class="btn-primario">Guardar aplicación</button>
+  </form>
+  {% include 'compartido/ir_a_resultado.html' %}
+{% endblock %}
