@@ -16,6 +16,7 @@ def registrar_nacimiento(
     madre_id,
     padre_id,
     fecha_parto,
+    crias,
     foto_url=None,
     observaciones=None,
 ):
@@ -54,5 +55,39 @@ def registrar_nacimiento(
     db.add(nacimiento)
     db.commit()
     db.refresh(nacimiento)
+
+    from app.models.pesaje import Pesaje
+    for cria in crias:
+        if not cria["viva"]:
+            continue
+
+        animal = Animal(
+            rancho_id=rancho_id,
+            nacimiento_id=nacimiento.nacimiento_id,
+            folio=cria["folio"],
+            arete=cria["arete"],
+            sexo=cria["sexo"],
+            estado="activo",
+            fecha_nacimiento=fecha_parto,
+            motivo_ingreso="nacimiento",
+            madre_id=madre_id,
+            padre_id=padre_id,
+        )
+
+        db.add(animal)
+        print("Creando cria:", cria)
+        db.flush()
+
+        pesaje = Pesaje(
+            rancho_id=rancho_id,
+            animal_id=animal.animal_id,
+            fecha=fecha_parto,
+            peso_kg=cria["peso_kg"],
+            tipo="nacimiento",
+        )
+
+        db.add(pesaje)
+
+    db.commit()
 
     return nacimiento

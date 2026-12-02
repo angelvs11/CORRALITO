@@ -11,6 +11,7 @@ class CriaEntrada(BaseModel):
     peso_kg: float = Field(..., gt=0)
     viva: bool
     arete: str | None = Field(default=None, max_length=50)
+    folio: str
 
 
 class NacimientoEntrada(BaseModel):
