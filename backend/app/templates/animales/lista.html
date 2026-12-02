@@ -1,61 +1,146 @@
 {% extends 'base.html' %}
-{% block titulo %}Corralito - Mis animales{% endblock %}
+{% block titulo %}Corralito - Inventario del rebano{% endblock %}
 {% block contenido %}
   <section class="formulario-card">
     <div class="cabecera-seccion">
       <div>
-        <h1>Mis animales</h1>
-        <p class="subtitulo">{{ rancho_activo.nombre }} · {{ animales | length }} registrados</p>
+        <h1>Inventario del rebano</h1>
+        <p class="subtitulo">{{ rancho_activo.nombre }} · {{ contadores.total_activos }} animales activos</p>
       </div>
       {% if puede_capturar %}
       <a href="/animales/nuevo" class="btn-primario">+ Nuevo animal</a>
       {% endif %}
     </div>
 
-    <form method="get" action="/animales" class="formulario-columna">
+    <!-- Tres pestanas con contador arriba de cada pestana -->
+    <nav class="pestanas-inventario" aria-label="Categorias del rebano">
+      <a
+        href="/animales?categoria=hembras{% if busqueda %}&q={{ busqueda }}{% endif %}{% if lote_seleccionado %}&lote={{ lote_seleccionado }}{% endif %}{% if estado_seleccionado %}&estado_rep={{ estado_seleccionado }}{% endif %}"
+        class="pestana-item {% if categoria_activa == 'hembras' %}activa{% endif %}"
+      >
+        <span class="pestana-contador">{{ contadores.hembras }}</span>
+        <span class="pestana-titulo">♀ Hembras</span>
+      </a>
+
+      <a
+        href="/animales?categoria=sementales{% if busqueda %}&q={{ busqueda }}{% endif %}{% if lote_seleccionado %}&lote={{ lote_seleccionado }}{% endif %}{% if estado_seleccionado %}&estado_rep={{ estado_seleccionado }}{% endif %}"
+        class="pestana-item {% if categoria_activa == 'sementales' %}activa{% endif %}"
+      >
+        <span class="pestana-contador">{{ contadores.sementales }}</span>
+        <span class="pestana-titulo">♂ Sementales</span>
+      </a>
+
+      <a
+        href="/animales?categoria=crias{% if busqueda %}&q={{ busqueda }}{% endif %}{% if lote_seleccionado %}&lote={{ lote_seleccionado }}{% endif %}{% if estado_seleccionado %}&estado_rep={{ estado_seleccionado }}{% endif %}"
+        class="pestana-item {% if categoria_activa == 'crias' %}activa{% endif %}"
+      >
+        <span class="pestana-contador">{{ contadores.crias }}</span>
+        <span class="pestana-titulo">Crias</span>
+      </a>
+    </nav>
+
+    <form method="get" action="/animales" class="formulario-columna" style="margin-top: 14px;">
+      <input type="hidden" name="categoria" value="{{ categoria_activa }}">
+
       <label class="campo">
-        <span>Buscar por folio, arete o SINIIGA</span>
+        <span>Buscar por arete, SINIIGA o folio</span>
         <input
           type="text"
           name="q"
           value="{{ busqueda }}"
-          placeholder="Ej. 0142, 8841 o 484..."
+          placeholder="Ej. 8841, 484000012345 o 0142"
         >
       </label>
 
-      <div class="filtros-sexo" role="group" aria-label="Filtrar por sexo">
-        <a href="/animales{% if busqueda %}?q={{ busqueda }}{% endif %}" class="chip-filtro {% if not filtro_sexo %}activo{% endif %}">Todos</a>
-        <a href="/animales?sexo=hembra{% if busqueda %}&q={{ busqueda }}{% endif %}" class="chip-filtro {% if filtro_sexo == 'hembra' %}activo{% endif %}">♀ Hembras</a>
-        <a href="/animales?sexo=macho{% if busqueda %}&q={{ busqueda }}{% endif %}" class="chip-filtro {% if filtro_sexo == 'macho' %}activo{% endif %}">♂ Machos</a>
+      <div class="filtros-doble">
+        <label class="campo">
+          <span>Lote / Corral</span>
+          <select name="lote">
+            <option value="">Todos los lotes</option>
+            {% for c in corrales %}
+            <option value="{{ c.corral_id }}" {% if lote_seleccionado == (c.corral_id | string) %}selected{% endif %}>
+              {{ c.nombre }}
+            </option>
+            {% endfor %}
+          </select>
+        </label>
+
+        <label class="campo">
+          <span>Estado / Etapa</span>
+          <select name="estado_rep">
+            <option value="">Todos los estados</option>
+            {% for est in estados_disponibles %}
+            <option value="{{ est }}" {% if estado_seleccionado == est %}selected{% endif %}>
+              {{ est }}
+            </option>
+            {% endfor %}
+          </select>
+        </label>
+      </div>
+
+      <div class="acciones-filtro">
+        <button type="submit" class="btn-primario">Filtrar inventario</button>
+        {% if busqueda or lote_seleccionado or estado_seleccionado %}
+        <a href="/animales?categoria={{ categoria_activa }}" class="btn-secundario">Limpiar filtros</a>
+        {% endif %}
       </div>
     </form>
   </section>
 
-  <section class="lista-animales-cards">
+  <section class="lista-animales-cards" aria-label="Listado paginado de animales activos">
+    {% if total > 0 %}
+    <div class="barra-paginacion-info">
+      Mostrando <strong>{{ inicio_rango }}–{{ fin_rango }}</strong> de <strong>{{ total }}</strong>
+      · Pagina {{ pagina }} de {{ total_paginas }}
+    </div>
+    {% endif %}
+
     {% if animales %}
       {% for a in animales %}
       <a href="/animales/{{ a.animal_id }}" class="tarjeta-animal {% if a.sexo == 'hembra' %}tarjeta-hembra{% else %}tarjeta-macho{% endif %}">
         <div class="tarjeta-animal-top">
-          <strong>Folio {{ a.folio }}</strong>
+          <strong>Folio {{ a.folio }}{% if a.arete %} · Arete {{ a.arete }}{% endif %}</strong>
           <span class="badge-sexo {% if a.sexo == 'hembra' %}badge-hembra{% else %}badge-macho{% endif %}">
             {% if a.sexo == 'hembra' %}♀ HEMBRA{% else %}♂ MACHO{% endif %}
           </span>
         </div>
         <p class="tarjeta-animal-meta">
-          {% if a.arete %}Arete {{ a.arete }} · {% endif %}
           {% if a.raza_nombre %}{{ a.raza_nombre }} · {% endif %}
           {{ a.edad_texto }}
+          {% if a.corral_nombre %} · Lote: {{ a.corral_nombre }}{% endif %}
         </p>
-        {% if a.siniiga %}
-        <p class="tarjeta-animal-siniiga">SINIIGA: {{ a.siniiga }}</p>
+        {% if a.siniiga or a.estado_reproductivo or a.etapa %}
+        <p class="tarjeta-animal-siniiga">
+          {% if a.siniiga %}SINIIGA: {{ a.siniiga }}{% endif %}
+          {% if a.siniiga and (a.estado_reproductivo or a.etapa) %} · {% endif %}
+          {% if a.estado_reproductivo %}{{ a.estado_reproductivo }}{% elif a.etapa %}{{ a.etapa }}{% endif %}
+        </p>
         {% endif %}
       </a>
       {% endfor %}
+
+      {% if total_paginas > 1 %}
+      <div class="paginacion-controles" role="navigation" aria-label="Paginacion del inventario">
+        {% if pagina > 1 %}
+        <a
+          href="/animales?categoria={{ categoria_activa }}&pagina={{ pagina - 1 }}&por_pagina={{ por_pagina }}{% if busqueda %}&q={{ busqueda }}{% endif %}{% if lote_seleccionado %}&lote={{ lote_seleccionado }}{% endif %}{% if estado_seleccionado %}&estado_rep={{ estado_seleccionado }}{% endif %}"
+          class="btn-secundario"
+        >← Anterior</a>
+        {% endif %}
+
+        {% if pagina < total_paginas %}
+        <a
+          href="/animales?categoria={{ categoria_activa }}&pagina={{ pagina + 1 }}&por_pagina={{ por_pagina }}{% if busqueda %}&q={{ busqueda }}{% endif %}{% if lote_seleccionado %}&lote={{ lote_seleccionado }}{% endif %}{% if estado_seleccionado %}&estado_rep={{ estado_seleccionado }}{% endif %}"
+          class="btn-primario"
+        >Siguiente →</a>
+        {% endif %}
+      </div>
+      {% endif %}
     {% else %}
       <section class="formulario-card">
-        <p class="texto-vacio">No hay animales registrados con ese criterio en {{ rancho_activo.nombre }}.</p>
+        <p class="texto-vacio">No hay animales activos en esta categoria con los filtros actuales.</p>
         {% if puede_capturar %}
-        <a href="/animales/nuevo" class="btn-primario">Registrar primer animal</a>
+        <a href="/animales/nuevo" class="btn-primario">Registrar animal</a>
         {% endif %}
       </section>
     {% endif %}

@@ -1,7 +1,8 @@
-"""Rutas HTML mobile-first y API JSON para ficha individual e inventario de animales (CORE-06)."""
+"""Rutas HTML mobile-first y API JSON para inventario y ficha individual (CORE-06 / CORE-07)."""
 import uuid
 from datetime import date
 from pathlib import Path
+from urllib.parse import parse_qs
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import RedirectResponse
@@ -18,16 +19,25 @@ from app.core.security import (
 from app.models.animal import MOTIVOS_INGRESO
 from app.models.rancho import Rancho
 from app.models.usuario import Usuario
-from app.schemas.animal import AnimalEntrada, AnimalFichaSalida
+from app.schemas.animal import (
+    AnimalEntrada,
+    AnimalFichaSalida,
+    InventarioPaginadoSalida,
+)
 from app.services.animal_service import (
+    POR_PAGINA_DEFECTO,
     AnimalNoEncontrado,
     ErrorAnimal,
     actualizar_animal,
     asegurar_catalogo_razas,
     construir_ficha_animal,
+    consultar_inventario_paginado,
     crear_animal,
+    crear_corral_rancho,
     listar_animales_rancho,
     listar_candidatos_parentesco,
+    listar_corrales_rancho,
+    listar_estados_inventario_rancho,
     obtener_animal_del_rancho,
 )
 
@@ -80,15 +90,37 @@ async def _guardar_foto_subida(archivo: UploadFile | None) -> str | None:
 @router.get('/animales')
 def lista_animales_web(
     request: Request,
-    sexo: str | None = None,
+    categoria: str = 'hembras',
     q: str | None = None,
+    lote: str | None = None,
+    estado_rep: str | None = None,
+    pagina: int = 1,
+    por_pagina: int = POR_PAGINA_DEFECTO,
     usuario: Usuario = Depends(requiere_permiso('ver')),
     rancho: Rancho = Depends(requiere_rancho_activo),
     db: Session = Depends(get_db),
 ):
-    """Lista mobile-first de animales del rancho activo con filtro por sexo y busqueda."""
-    animales = listar_animales_rancho(db, rancho.rancho_id, sexo=sexo, busqueda=q)
-    fichas = [construir_ficha_animal(a) for a in animales]
+    """Inventario del rebano con 3 pestanas (Hembras, Sementales, Crias), contadores y paginacion."""
+    corral_uuid: uuid.UUID | None = None
+    if lote and lote.strip():
+        try:
+            corral_uuid = uuid.UUID(lote.strip())
+        except ValueError:
+            corral_uuid = None
+
+    resultado = consultar_inventario_paginado(
+        db=db,
+        rancho=rancho,
+        categoria=categoria,
+        busqueda=q,
+        corral_id=corral_uuid,
+        estado_reproductivo=estado_rep,
+        pagina=pagina,
+        por_pagina=por_pagina,
+    )
+    corrales = listar_corrales_rancho(db, rancho.rancho_id)
+    estados_disponibles = listar_estados_inventario_rancho(db, rancho.rancho_id)
+
     return plantillas.TemplateResponse(
         request,
         'animales/lista.html',
@@ -96,12 +128,41 @@ def lista_animales_web(
             'usuario': usuario,
             'seccion_activa': 'inventario',
             'rancho_activo': rancho,
-            'animales': fichas,
-            'filtro_sexo': (sexo or '').strip().lower(),
+            'categoria_activa': resultado['categoria'],
+            'contadores': resultado['contadores'],
+            'animales': resultado['items'],
+            'pagina': resultado['pagina'],
+            'por_pagina': resultado['por_pagina'],
+            'total': resultado['total'],
+            'total_paginas': resultado['total_paginas'],
+            'inicio_rango': resultado['inicio_rango'],
+            'fin_rango': resultado['fin_rango'],
             'busqueda': q or '',
+            'lote_seleccionado': str(corral_uuid) if corral_uuid else '',
+            'estado_seleccionado': (estado_rep or '').strip(),
+            'corrales': corrales,
+            'estados_disponibles': estados_disponibles,
             'puede_capturar': tiene_permiso(usuario, 'capturar'),
         },
     )
+
+
+@router.post('/animales/lotes')
+async def crear_lote_rapido_web(
+    request: Request,
+    usuario: Usuario = Depends(requiere_permiso('capturar')),
+    rancho: Rancho = Depends(requiere_rancho_activo),
+    db: Session = Depends(get_db),
+):
+    """Crea un corral / lote nuevo en el rancho desde la pantalla de inventario."""
+    cuerpo = (await request.body()).decode('utf-8')
+    parsed = parse_qs(cuerpo, keep_blank_values=True)
+    nombre = (parsed.get('nombre') or [''])[0]
+    try:
+        crear_corral_rancho(db, rancho.rancho_id, nombre=nombre)
+    except ErrorAnimal as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    return RedirectResponse(url='/animales', status_code=status.HTTP_303_SEE_OTHER)
 
 
 @router.get('/animales/nuevo')
@@ -113,12 +174,14 @@ def pantalla_nuevo_animal(
 ):
     """Formulario mobile-first para dar de alta un ovino con su resena completa."""
     razas = asegurar_catalogo_razas(db)
+    corrales = listar_corrales_rancho(db, rancho.rancho_id)
     madres, padres = listar_candidatos_parentesco(db, rancho.rancho_id)
     form = {
         'folio': '',
         'arete': '',
         'siniiga': '484',
         'raza_id': '',
+        'corral_id': '',
         'sexo': 'hembra',
         'color': '',
         'fecha_nacimiento': '',
@@ -141,6 +204,7 @@ def pantalla_nuevo_animal(
             'rancho_activo': rancho,
             'animal': None,
             'razas': razas,
+            'corrales': corrales,
             'madres': madres,
             'padres': padres,
             'motivos_ingreso': MOTIVOS_INGRESO,
@@ -160,6 +224,7 @@ async def guardar_nuevo_animal_web(
     """Procesa el alta del animal en celular y redirige a su ficha individual."""
     datos_form = await request.form()
     razas = asegurar_catalogo_razas(db)
+    corrales = listar_corrales_rancho(db, rancho.rancho_id)
     madres, padres = listar_candidatos_parentesco(db, rancho.rancho_id)
 
     form = {
@@ -167,6 +232,7 @@ async def guardar_nuevo_animal_web(
         'arete': str(datos_form.get('arete', '')),
         'siniiga': str(datos_form.get('siniiga', '')),
         'raza_id': str(datos_form.get('raza_id', '')),
+        'corral_id': str(datos_form.get('corral_id', '')),
         'sexo': str(datos_form.get('sexo', 'hembra')),
         'color': str(datos_form.get('color', '')),
         'fecha_nacimiento': str(datos_form.get('fecha_nacimiento', '')),
@@ -186,7 +252,6 @@ async def guardar_nuevo_animal_web(
         url_subida = await _guardar_foto_subida(archivo_foto if isinstance(archivo_foto, UploadFile) else None)
         foto_final = url_subida or form['foto_url'] or None
 
-        # Si el usuario dejo solo el prefijo sugerido '484' sin digitos extra, tratar como vacio
         siniiga_val = None if form['siniiga'].strip() == '484' else form['siniiga']
 
         animal = crear_animal(
@@ -196,6 +261,7 @@ async def guardar_nuevo_animal_web(
             arete=form['arete'],
             siniiga=siniiga_val,
             raza_id=_parsear_uuid_opcional(form['raza_id'], 'raza'),
+            corral_id=_parsear_uuid_opcional(form['corral_id'], 'lote o corral'),
             sexo=form['sexo'],
             color=form['color'],
             fecha_nacimiento=_parsear_fecha_opcional(form['fecha_nacimiento']),
@@ -223,6 +289,7 @@ async def guardar_nuevo_animal_web(
                 'rancho_activo': rancho,
                 'animal': None,
                 'razas': razas,
+                'corrales': corrales,
                 'madres': madres,
                 'padres': padres,
                 'motivos_ingreso': MOTIVOS_INGRESO,
@@ -276,6 +343,7 @@ def pantalla_editar_animal(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
 
     razas = asegurar_catalogo_razas(db)
+    corrales = listar_corrales_rancho(db, rancho.rancho_id)
     madres, padres = listar_candidatos_parentesco(db, rancho.rancho_id, excluir_animal_id=animal.animal_id)
 
     form = {
@@ -283,6 +351,7 @@ def pantalla_editar_animal(
         'arete': animal.arete or '',
         'siniiga': animal.siniiga or '',
         'raza_id': str(animal.raza_id) if animal.raza_id else '',
+        'corral_id': str(animal.corral_id) if animal.corral_id else '',
         'sexo': animal.sexo,
         'color': animal.color or '',
         'fecha_nacimiento': animal.fecha_nacimiento.isoformat() if animal.fecha_nacimiento else '',
@@ -306,6 +375,7 @@ def pantalla_editar_animal(
             'rancho_activo': rancho,
             'animal': animal,
             'razas': razas,
+            'corrales': corrales,
             'madres': madres,
             'padres': padres,
             'motivos_ingreso': MOTIVOS_INGRESO,
@@ -331,6 +401,7 @@ async def guardar_edicion_animal_web(
 
     datos_form = await request.form()
     razas = asegurar_catalogo_razas(db)
+    corrales = listar_corrales_rancho(db, rancho.rancho_id)
     madres, padres = listar_candidatos_parentesco(db, rancho.rancho_id, excluir_animal_id=animal.animal_id)
 
     form = {
@@ -338,6 +409,7 @@ async def guardar_edicion_animal_web(
         'arete': str(datos_form.get('arete', '')),
         'siniiga': str(datos_form.get('siniiga', '')),
         'raza_id': str(datos_form.get('raza_id', '')),
+        'corral_id': str(datos_form.get('corral_id', '')),
         'sexo': str(datos_form.get('sexo', animal.sexo)),
         'color': str(datos_form.get('color', '')),
         'fecha_nacimiento': str(datos_form.get('fecha_nacimiento', '')),
@@ -365,6 +437,7 @@ async def guardar_edicion_animal_web(
             arete=form['arete'],
             siniiga=form['siniiga'],
             raza_id=_parsear_uuid_opcional(form['raza_id'], 'raza'),
+            corral_id=_parsear_uuid_opcional(form['corral_id'], 'lote o corral'),
             sexo=form['sexo'],
             color=form['color'],
             fecha_nacimiento=_parsear_fecha_opcional(form['fecha_nacimiento']),
@@ -392,6 +465,7 @@ async def guardar_edicion_animal_web(
                 'rancho_activo': rancho,
                 'animal': animal,
                 'razas': razas,
+                'corrales': corrales,
                 'madres': madres,
                 'padres': padres,
                 'motivos_ingreso': MOTIVOS_INGRESO,
@@ -402,19 +476,59 @@ async def guardar_edicion_animal_web(
         )
 
 
-# --- Endpoints API JSON (/api/animales) ---
+# --- Endpoints API JSON (/api/animales e /api/inventario) ---
+
+
+@router.get('/api/inventario', response_model=InventarioPaginadoSalida)
+def api_inventario_paginado(
+    categoria: str = 'hembras',
+    q: str | None = None,
+    lote: uuid.UUID | None = None,
+    estado_rep: str | None = None,
+    pagina: int = 1,
+    por_pagina: int = POR_PAGINA_DEFECTO,
+    usuario: Usuario = Depends(requiere_permiso('ver')),
+    rancho: Rancho = Depends(requiere_rancho_activo),
+    db: Session = Depends(get_db),
+):
+    """Devuelve el inventario paginado con contadores por categoria (Hembras, Sementales, Crias)."""
+    return consultar_inventario_paginado(
+        db=db,
+        rancho=rancho,
+        categoria=categoria,
+        busqueda=q,
+        corral_id=lote,
+        estado_reproductivo=estado_rep,
+        pagina=pagina,
+        por_pagina=por_pagina,
+    )
 
 
 @router.get('/api/animales', response_model=list[AnimalFichaSalida])
 def api_listar_animales(
     sexo: str | None = None,
     q: str | None = None,
+    lote: uuid.UUID | None = None,
+    estado_rep: str | None = None,
+    pagina: int | None = None,
+    por_pagina: int = POR_PAGINA_DEFECTO,
     usuario: Usuario = Depends(requiere_permiso('ver')),
     rancho: Rancho = Depends(requiere_rancho_activo),
     db: Session = Depends(get_db),
 ):
-    """Lista los animales del rancho activo en formato JSON."""
-    animales = listar_animales_rancho(db, rancho.rancho_id, sexo=sexo, busqueda=q)
+    """Lista los animales activos del rancho activo en formato JSON."""
+    limite = por_pagina if pagina is not None else None
+    offset = ((max(1, pagina) - 1) * por_pagina) if pagina is not None else 0
+    animales = listar_animales_rancho(
+        db,
+        rancho.rancho_id,
+        sexo=sexo,
+        busqueda=q,
+        corral_id=lote,
+        estado_reproductivo=estado_rep,
+        limite=limite,
+        offset=offset,
+    )
     return [construir_ficha_animal(a) for a in animales]
 
 
@@ -434,6 +548,7 @@ def api_crear_animal(
             arete=entrada.arete,
             siniiga=entrada.siniiga,
             raza_id=entrada.raza_id,
+            corral_id=entrada.corral_id,
             sexo=entrada.sexo,
             color=entrada.color,
             fecha_nacimiento=entrada.fecha_nacimiento,
@@ -485,6 +600,7 @@ def api_actualizar_animal(
             arete=entrada.arete,
             siniiga=entrada.siniiga,
             raza_id=entrada.raza_id,
+            corral_id=entrada.corral_id,
             sexo=entrada.sexo,
             color=entrada.color,
             fecha_nacimiento=entrada.fecha_nacimiento,

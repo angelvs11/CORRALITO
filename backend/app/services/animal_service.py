@@ -1,10 +1,12 @@
-"""Logica de negocio para ficha individual del animal, edad calculada y validaciones (CORE-06)."""
+"""Logica de negocio para ficha individual e inventario del rebano (CORE-06 / CORE-07)."""
 import calendar
+import math
 import uuid
-from datetime import date
+from datetime import date, timedelta
 
+from sqlalchemy import and_, case, func, not_, or_
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.models.animal import (
     MOTIVOS_INGRESO,
@@ -12,11 +14,19 @@ from app.models.animal import (
     SEXOS,
     Animal,
 )
+from app.models.corral import Corral
+from app.models.rancho import Rancho
 from app.models.raza import Raza
+
+CATEGORIAS_INVENTARIO = ('hembras', 'sementales', 'crias')
+ETAPAS_CRIA = ('cria', 'cría', 'lactante')
+ETAPAS_NO_CRIA = ('adulta', 'adulto', 'semental', 'borrega', 'borrego', 'vientre', 'destete')
+POR_PAGINA_DEFECTO = 50
+POR_PAGINA_MAXIMO = 200
 
 
 class ErrorAnimal(ValueError):
-    """Error de validacion en los datos de la ficha del animal."""
+    """Error de validacion en los datos de la ficha del animal o lote."""
 
 
 class AnimalNoEncontrado(LookupError):
@@ -40,6 +50,45 @@ def asegurar_catalogo_razas(db: Session) -> list[Raza]:
     razas = db.query(Raza).all()
     razas.sort(key=lambda r: (orden_preferido.get(r.nombre, 999), r.nombre))
     return razas
+
+
+def listar_corrales_rancho(db: Session, rancho_id: uuid.UUID) -> list[Corral]:
+    """Devuelve los corrales / lotes del rancho ordenados por nombre."""
+    return (
+        db.query(Corral)
+        .filter(Corral.rancho_id == rancho_id)
+        .order_by(Corral.nombre.asc())
+        .all()
+    )
+
+
+def crear_corral_rancho(
+    db: Session,
+    rancho_id: uuid.UUID,
+    nombre: str,
+    descripcion: str | None = None,
+) -> Corral:
+    """Crea un corral o lote en el rancho para organizar el inventario."""
+    nombre_limpio = (nombre or '').strip()
+    if len(nombre_limpio) < 2:
+        raise ErrorAnimal('El nombre del lote o corral debe tener al menos 2 caracteres.')
+
+    existente = db.query(Corral).filter(
+        Corral.rancho_id == rancho_id,
+        func.lower(Corral.nombre) == nombre_limpio.lower(),
+    ).first()
+    if existente is not None:
+        raise ErrorAnimal(f'Ya existe un lote llamado "{nombre_limpio}" en este rancho.')
+
+    corral = Corral(
+        rancho_id=rancho_id,
+        nombre=nombre_limpio,
+        descripcion=(descripcion or '').strip() or None,
+    )
+    db.add(corral)
+    db.commit()
+    db.refresh(corral)
+    return corral
 
 
 def calcular_edad_meses_dias(
@@ -68,6 +117,47 @@ def calcular_edad_meses_dias(
     etiqueta_mes = 'mes' if meses == 1 else 'meses'
     etiqueta_dia = 'dia' if dias == 1 else 'dias'
     return meses, dias, f'{meses} {etiqueta_mes} y {dias} {etiqueta_dia}'
+
+
+def clasificar_categoria_animal(
+    animal: Animal,
+    dias_destete: int = 75,
+    referencia: date | None = None,
+) -> str:
+    """Clasifica un ovino activo en 'hembras', 'sementales' o 'crias'."""
+    hoy = referencia or date.today()
+    etapa_norm = (animal.etapa or '').strip().lower()
+
+    es_cria = False
+    if etapa_norm in ETAPAS_CRIA:
+        es_cria = True
+    elif (
+        etapa_norm not in ETAPAS_NO_CRIA
+        and animal.fecha_nacimiento is not None
+        and animal.fecha_nacimiento >= (hoy - timedelta(days=dias_destete))
+    ):
+        es_cria = True
+
+    if es_cria:
+        return 'crias'
+    if animal.sexo == 'hembra':
+        return 'hembras'
+    return 'sementales'
+
+
+def _expresion_es_cria(dias_destete: int = 75, referencia: date | None = None):
+    """Expresion SQL equivalente a clasificar_categoria_animal == 'crias'."""
+    hoy = referencia or date.today()
+    fecha_limite = hoy - timedelta(days=dias_destete)
+    etapa_lower = func.lower(func.coalesce(Animal.etapa, ''))
+    return or_(
+        etapa_lower.in_(ETAPAS_CRIA),
+        and_(
+            not_(etapa_lower.in_(ETAPAS_NO_CRIA)),
+            Animal.fecha_nacimiento.is_not(None),
+            Animal.fecha_nacimiento >= fecha_limite,
+        ),
+    )
 
 
 def _normalizar_siniiga(siniiga: str | None) -> str | None:
@@ -123,6 +213,7 @@ def _validar_y_preparar_datos(
     arete: str | None = None,
     siniiga: str | None = None,
     raza_id: uuid.UUID | None = None,
+    corral_id: uuid.UUID | None = None,
     color: str | None = None,
     fecha_nacimiento: date | None = None,
     madre_id: uuid.UUID | None = None,
@@ -160,6 +251,14 @@ def _validar_y_preparar_datos(
         raza = db.query(Raza).filter(Raza.raza_id == raza_id).first()
         if raza is None:
             raise ErrorAnimal('La raza seleccionada no existe en el catalogo.')
+
+    if corral_id is not None:
+        corral = db.query(Corral).filter(
+            Corral.corral_id == corral_id,
+            Corral.rancho_id == rancho_id,
+        ).first()
+        if corral is None:
+            raise ErrorAnimal('El lote o corral seleccionado no pertenece a este rancho.')
 
     # Validar folio unico dentro del mismo rancho (dos ranchos distintos SI pueden repetir folio)
     q_folio = db.query(Animal).filter(
@@ -203,6 +302,7 @@ def _validar_y_preparar_datos(
         'arete': arete_limpio,
         'siniiga': siniiga_limpio,
         'raza_id': raza_id,
+        'corral_id': corral_id,
         'sexo': sexo_limpio,
         'color': (color or '').strip() or None,
         'fecha_nacimiento': fecha_nacimiento,
@@ -218,28 +318,234 @@ def _validar_y_preparar_datos(
     }
 
 
-def listar_animales_rancho(
-    db: Session,
+def _aplicar_filtros_base_inventario(
+    consulta,
     rancho_id: uuid.UUID,
-    sexo: str | None = None,
     busqueda: str | None = None,
-) -> list[Animal]:
-    """Lista los animales del rancho activo con filtros opcionales por sexo o folio/arete/SINIIGA."""
-    consulta = db.query(Animal).filter(Animal.rancho_id == rancho_id)
+    corral_id: uuid.UUID | None = None,
+    estado_reproductivo: str | None = None,
+    sexo: str | None = None,
+):
+    """Filtra animales activos del rancho por busqueda (arete/SINIIGA/folio), lote y estado."""
+    consulta = consulta.filter(
+        Animal.rancho_id == rancho_id,
+        Animal.estado == 'activo',
+    )
+
     sexo_limpio = (sexo or '').strip().lower()
     if sexo_limpio in SEXOS:
         consulta = consulta.filter(Animal.sexo == sexo_limpio)
+
+    if corral_id is not None:
+        consulta = consulta.filter(Animal.corral_id == corral_id)
+
+    estado_rep_limpio = (estado_reproductivo or '').strip().lower()
+    if estado_rep_limpio:
+        consulta = consulta.filter(
+            or_(
+                func.lower(func.coalesce(Animal.estado_reproductivo, '')) == estado_rep_limpio,
+                func.lower(func.coalesce(Animal.etapa, '')) == estado_rep_limpio,
+            )
+        )
 
     termino = (busqueda or '').strip()
     if termino:
         patron = f'%{termino}%'
         consulta = consulta.filter(
-            (Animal.folio.ilike(patron))
-            | (Animal.arete.ilike(patron))
-            | (Animal.siniiga.ilike(patron))
+            or_(
+                Animal.arete.ilike(patron),
+                Animal.siniiga.ilike(patron),
+                Animal.folio.ilike(patron),
+            )
         )
 
-    return consulta.order_by(Animal.folio.asc(), Animal.creado_en.desc()).all()
+    return consulta
+
+
+def obtener_contadores_inventario(
+    db: Session,
+    rancho: Rancho,
+    busqueda: str | None = None,
+    corral_id: uuid.UUID | None = None,
+    estado_reproductivo: str | None = None,
+) -> dict[str, int]:
+    """Calcula en una sola consulta SQL los contadores de Hembras, Sementales y Crias activos."""
+    dias_destete = rancho.dias_destete or 75
+    cond_cria = _expresion_es_cria(dias_destete=dias_destete)
+
+    q = db.query(
+        func.count(Animal.animal_id).label('total'),
+        func.coalesce(func.sum(case((cond_cria, 1), else_=0)), 0).label('crias'),
+        func.coalesce(
+            func.sum(case((and_(not_(cond_cria), Animal.sexo == 'hembra'), 1), else_=0)),
+            0,
+        ).label('hembras'),
+        func.coalesce(
+            func.sum(case((and_(not_(cond_cria), Animal.sexo == 'macho'), 1), else_=0)),
+            0,
+        ).label('sementales'),
+    )
+    q = _aplicar_filtros_base_inventario(
+        q,
+        rancho_id=rancho.rancho_id,
+        busqueda=busqueda,
+        corral_id=corral_id,
+        estado_reproductivo=estado_reproductivo,
+    )
+    fila = q.one()
+    hembras = int(fila.hembras or 0)
+    sementales = int(fila.sementales or 0)
+    crias = int(fila.crias or 0)
+    return {
+        'hembras': hembras,
+        'sementales': sementales,
+        'crias': crias,
+        'total_activos': hembras + sementales + crias,
+    }
+
+
+def listar_estados_inventario_rancho(db: Session, rancho_id: uuid.UUID) -> list[str]:
+    """Devuelve los valores distintos de estado reproductivo / etapa de los animales activos."""
+    filas = (
+        db.query(Animal.estado_reproductivo, Animal.etapa)
+        .filter(Animal.rancho_id == rancho_id, Animal.estado == 'activo')
+        .distinct()
+        .all()
+    )
+    valores: set[str] = set()
+    for est_rep, etapa in filas:
+        if est_rep and est_rep.strip():
+            valores.add(est_rep.strip())
+        if etapa and etapa.strip():
+            valores.add(etapa.strip())
+    return sorted(valores, key=lambda s: s.lower())
+
+
+def consultar_inventario_paginado(
+    db: Session,
+    rancho: Rancho,
+    categoria: str = 'hembras',
+    busqueda: str | None = None,
+    corral_id: uuid.UUID | None = None,
+    estado_reproductivo: str | None = None,
+    pagina: int = 1,
+    por_pagina: int = POR_PAGINA_DEFECTO,
+) -> dict:
+    """Consulta el inventario activo filtrado por pestana (hembras/sementales/crias) con paginacion."""
+    cat_limpia = (categoria or 'hembras').strip().lower()
+    if cat_limpia not in CATEGORIAS_INVENTARIO:
+        cat_limpia = 'hembras'
+
+    pag_actual = max(1, int(pagina or 1))
+    limite = max(1, min(int(por_pagina or POR_PAGINA_DEFECTO), POR_PAGINA_MAXIMO))
+    dias_destete = rancho.dias_destete or 75
+
+    contadores = obtener_contadores_inventario(
+        db=db,
+        rancho=rancho,
+        busqueda=busqueda,
+        corral_id=corral_id,
+        estado_reproductivo=estado_reproductivo,
+    )
+
+    cond_cria = _expresion_es_cria(dias_destete=dias_destete)
+    q_items = db.query(Animal).options(
+        joinedload(Animal.raza),
+        joinedload(Animal.corral),
+    )
+    q_items = _aplicar_filtros_base_inventario(
+        q_items,
+        rancho_id=rancho.rancho_id,
+        busqueda=busqueda,
+        corral_id=corral_id,
+        estado_reproductivo=estado_reproductivo,
+    )
+
+    if cat_limpia == 'crias':
+        q_items = q_items.filter(cond_cria)
+    elif cat_limpia == 'hembras':
+        q_items = q_items.filter(not_(cond_cria), Animal.sexo == 'hembra')
+    else:  # sementales
+        q_items = q_items.filter(not_(cond_cria), Animal.sexo == 'macho')
+
+    total_categoria = contadores[cat_limpia]
+    total_paginas = max(1, math.ceil(total_categoria / limite)) if total_categoria > 0 else 1
+    if pag_actual > total_paginas:
+        pag_actual = total_paginas
+
+    offset = (pag_actual - 1) * limite
+    registros = (
+        q_items.order_by(Animal.folio.asc(), Animal.creado_en.desc())
+        .offset(offset)
+        .limit(limite)
+        .all()
+    )
+
+    items = []
+    for a in registros:
+        _, _, edad_texto = calcular_edad_meses_dias(a.fecha_nacimiento)
+        items.append({
+            'animal_id': a.animal_id,
+            'folio': a.folio,
+            'arete': a.arete,
+            'siniiga': a.siniiga,
+            'sexo': a.sexo,
+            'categoria': cat_limpia,
+            'raza_nombre': a.raza.nombre if a.raza is not None else None,
+            'corral_id': a.corral_id,
+            'corral_nombre': a.corral.nombre if a.corral is not None else None,
+            'etapa': a.etapa,
+            'estado_reproductivo': a.estado_reproductivo,
+            'edad_texto': edad_texto,
+        })
+
+    inicio_rango = offset + 1 if items else 0
+    fin_rango = offset + len(items)
+
+    return {
+        'categoria': cat_limpia,
+        'contadores': contadores,
+        'pagina': pag_actual,
+        'por_pagina': limite,
+        'total': total_categoria,
+        'total_paginas': total_paginas,
+        'inicio_rango': inicio_rango,
+        'fin_rango': fin_rango,
+        'items': items,
+    }
+
+
+def listar_animales_rancho(
+    db: Session,
+    rancho_id: uuid.UUID,
+    sexo: str | None = None,
+    busqueda: str | None = None,
+    corral_id: uuid.UUID | None = None,
+    estado_reproductivo: str | None = None,
+    limite: int | None = None,
+    offset: int = 0,
+) -> list[Animal]:
+    """Lista los animales activos del rancho con eager loading para evitar consultas N+1."""
+    consulta = db.query(Animal).options(
+        joinedload(Animal.raza),
+        joinedload(Animal.corral),
+        joinedload(Animal.madre),
+        joinedload(Animal.padre),
+    )
+    consulta = _aplicar_filtros_base_inventario(
+        consulta,
+        rancho_id=rancho_id,
+        busqueda=busqueda,
+        corral_id=corral_id,
+        estado_reproductivo=estado_reproductivo,
+        sexo=sexo,
+    )
+    consulta = consulta.order_by(Animal.folio.asc(), Animal.creado_en.desc())
+    if offset:
+        consulta = consulta.offset(offset)
+    if limite is not None:
+        consulta = consulta.limit(limite)
+    return consulta.all()
 
 
 def listar_candidatos_parentesco(
@@ -247,8 +553,11 @@ def listar_candidatos_parentesco(
     rancho_id: uuid.UUID,
     excluir_animal_id: uuid.UUID | None = None,
 ) -> tuple[list[Animal], list[Animal]]:
-    """Devuelve (hembras_madres, machos_padres) del mismo rancho para los selectores."""
-    consulta = db.query(Animal).filter(Animal.rancho_id == rancho_id)
+    """Devuelve (hembras_madres, machos_padres) activos del mismo rancho para los selectores."""
+    consulta = db.query(Animal).filter(
+        Animal.rancho_id == rancho_id,
+        Animal.estado == 'activo',
+    )
     if excluir_animal_id is not None:
         consulta = consulta.filter(Animal.animal_id != excluir_animal_id)
     todos = consulta.order_by(Animal.folio.asc()).all()
@@ -277,7 +586,7 @@ def crear_animal(
     rancho_id: uuid.UUID,
     **campos,
 ) -> Animal:
-    """Da de alta un nuevo ovino en el rancho activo."""
+    """Da de alta un nuevo ovino activo en el rancho."""
     datos = _validar_y_preparar_datos(
         db=db,
         rancho_id=rancho_id,
@@ -338,6 +647,8 @@ def construir_ficha_animal(animal: Animal) -> dict:
     return {
         'animal_id': animal.animal_id,
         'rancho_id': animal.rancho_id,
+        'corral_id': animal.corral_id,
+        'corral_nombre': animal.corral.nombre if animal.corral is not None else None,
         'folio': animal.folio,
         'arete': animal.arete,
         'siniiga': animal.siniiga,

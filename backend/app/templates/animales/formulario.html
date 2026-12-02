@@ -51,6 +51,18 @@
       </label>
 
       <label class="campo">
+        <span>Lote / Corral</span>
+        <select name="corral_id">
+          <option value="">-- Sin lote asignado --</option>
+          {% for c in corrales %}
+          <option value="{{ c.corral_id }}" {% if form.corral_id == (c.corral_id | string) %}selected{% endif %}>
+            {{ c.nombre }}
+          </option>
+          {% endfor %}
+        </select>
+      </label>
+
+      <label class="campo">
         <span>Color</span>
         <input type="text" name="color" value="{{ form.color }}" placeholder="Ej. Blanco, Canelo, Pinto">
       </label>
@@ -108,12 +120,12 @@
 
       <label class="campo">
         <span>Etapa de vida (Opcional)</span>
-        <input type="text" name="etapa" value="{{ form.etapa }}" placeholder="Ej. Cria, Destete, Adulta">
+        <input type="text" name="etapa" value="{{ form.etapa }}" placeholder="Ej. Cria, Destete, Adulta, Semental">
       </label>
 
       <label class="campo">
         <span>Estado reproductivo (Opcional)</span>
-        <input type="text" name="estado_reproductivo" value="{{ form.estado_reproductivo }}" placeholder="Ej. Lactancia, Gestante, Semental">
+        <input type="text" name="estado_reproductivo" value="{{ form.estado_reproductivo }}" placeholder="Ej. Lactancia, Gestante, Vacia, Semental activo">
       </label>
 
       <label class="campo">
