@@ -4,6 +4,7 @@ from pathlib import Path
 from fastapi import FastAPI, Request, status
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
+from app.routers import nacimientos
 
 from app.core.security import SesionRequerida
 from app.routers import animales, auth, equipo, inicio, ranchos, salud
@@ -25,3 +26,4 @@ app.include_router(ranchos.router)
 app.include_router(equipo.router)
 app.include_router(animales.router)
 app.include_router(inicio.router)
+app.include_router(nacimientos.router)
