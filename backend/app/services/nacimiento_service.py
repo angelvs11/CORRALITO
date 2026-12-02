@@ -2,6 +2,9 @@
 
 from sqlalchemy.orm import Session
 
+from app.models.animal import Animal
+from app.models.nacimiento import Nacimiento
+
 
 class ErrorNacimiento(ValueError):
     """Error de validacion durante el registro de un parto."""
@@ -9,6 +12,47 @@ class ErrorNacimiento(ValueError):
 
 def registrar_nacimiento(
     db: Session,
+    rancho_id,
+    madre_id,
+    padre_id,
+    fecha_parto,
+    foto_url=None,
+    observaciones=None,
 ):
-    """Registra un parto y genera las crias correspondientes."""
-    raise NotImplementedError()
+    madre = (
+        db.query(Animal)
+        .filter(
+            Animal.animal_id == madre_id,
+            Animal.rancho_id == rancho_id,
+        )
+        .first()
+    )
+
+    if madre is None:
+        raise ErrorNacimiento(
+            "La madre seleccionada no pertenece a este rancho."
+        )
+
+    if madre.sexo != "hembra":
+        raise ErrorNacimiento(
+            "La madre seleccionada debe ser hembra."
+        )
+
+    nacimiento = Nacimiento(
+        rancho_id=rancho_id,
+        madre_id=madre_id,
+        padre_id=padre_id,
+        fecha_parto=fecha_parto,
+        crias_nacidas=1,
+        crias_vivas=1,
+        foto_url=foto_url,
+        observaciones=observaciones,
+    )
+
+    madre.estado_reproductivo = "Lactancia"
+
+    db.add(nacimiento)
+    db.commit()
+    db.refresh(nacimiento)
+
+    return nacimiento

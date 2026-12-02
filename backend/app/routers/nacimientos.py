@@ -4,6 +4,5 @@ router = APIRouter()
 
 
 @router.get("/api/nacimientos")
-def api_nacimientos():
+def listar_nacimientos():
     return []
-
