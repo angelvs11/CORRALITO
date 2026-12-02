@@ -1,0 +1,57 @@
+"""Esquemas Pydantic para alta, edicion y ficha individual del animal (CORE-06)."""
+import uuid
+from datetime import date, datetime
+
+from pydantic import BaseModel, Field
+
+
+class AnimalEntrada(BaseModel):
+    """Datos de alta o edicion de la ficha individual de un ovino."""
+    folio: str = Field(..., min_length=1, max_length=50)
+    arete: str | None = Field(default=None, max_length=50)
+    siniiga: str | None = Field(default=None, max_length=50)
+    raza_id: uuid.UUID | None = None
+    sexo: str = Field(..., pattern='^(hembra|macho)$')
+    color: str | None = Field(default=None, max_length=50)
+    fecha_nacimiento: date | None = None
+    madre_id: uuid.UUID | None = None
+    padre_id: uuid.UUID | None = None
+    etapa: str | None = Field(default=None, max_length=30)
+    estado_reproductivo: str | None = Field(default=None, max_length=30)
+    motivo_ingreso: str | None = Field(default=None, max_length=100)
+    criador: str | None = Field(default=None, max_length=150)
+    propietario: str | None = Field(default=None, max_length=150)
+    foto_url: str | None = Field(default=None, max_length=500)
+    campeonatos: str | None = None
+
+
+class AnimalFichaSalida(BaseModel):
+    """Ficha individual completa (acta de nacimiento) con edad calculada y parentesco."""
+    animal_id: uuid.UUID
+    rancho_id: uuid.UUID
+    folio: str
+    arete: str | None = None
+    siniiga: str | None = None
+    raza_id: uuid.UUID | None = None
+    raza_nombre: str | None = None
+    sexo: str
+    color: str | None = None
+    fecha_nacimiento: date | None = None
+    edad_meses: int | None = None
+    edad_dias: int | None = None
+    edad_texto: str
+    madre_id: uuid.UUID | None = None
+    madre_etiqueta: str
+    padre_id: uuid.UUID | None = None
+    padre_etiqueta: str
+    estado: str
+    etapa: str | None = None
+    estado_reproductivo: str | None = None
+    motivo_ingreso: str | None = None
+    criador: str | None = None
+    propietario: str | None = None
+    foto_url: str | None = None
+    campeonatos: str | None = None
+    creado_en: datetime | None = None
+
+    model_config = {'from_attributes': True}

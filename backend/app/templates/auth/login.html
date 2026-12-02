@@ -1,0 +1,44 @@
+{% extends 'base.html' %}
+{% block titulo %}Corralito - Iniciar sesion{% endblock %}
+{% block contenido %}
+  <section class="formulario-card">
+    <h1>Iniciar sesion</h1>
+    <p class="subtitulo">Bienvenido a OviApp · Gestion de tu rancho ovino desde el celular.</p>
+
+    {% if error %}
+    <div class="alerta-error" role="alert">{{ error }}</div>
+    {% endif %}
+
+    <form method="post" action="/auth/login" class="formulario-columna">
+      <label class="campo">
+        <span>Correo</span>
+        <input
+          type="email"
+          name="correo"
+          value="{{ correo }}"
+          placeholder="correo@ejemplo.com"
+          required
+          autocomplete="email"
+        >
+      </label>
+
+      <label class="campo">
+        <span>Contrasena</span>
+        <input
+          type="password"
+          name="contrasena"
+          placeholder="••••••••"
+          required
+          autocomplete="current-password"
+        >
+      </label>
+
+      <button type="submit" class="btn-primario">Entrar</button>
+    </form>
+
+    <div class="enlace-alterno">
+      <p>¿Aun no tienes cuenta?</p>
+      <a href="/auth/registro" class="btn-secundario">Crear cuenta nueva</a>
+    </div>
+  </section>
+{% endblock %}

@@ -1,0 +1,135 @@
+{% extends 'base.html' %}
+{% block titulo %}Corralito - Mi equipo{% endblock %}
+{% block contenido %}
+  <section class="formulario-card">
+    <h1>Mi equipo</h1>
+    <p class="subtitulo">
+      Crea cuentas rama para tus trabajadores ligadas a
+      <strong>{{ usuario.rancho.nombre if usuario.rancho else 'tu rancho' }}</strong>
+      y define exactamente que acciones pueden hacer.
+    </p>
+
+    {% if error %}
+    <div class="alerta-error" role="alert">{{ error }}</div>
+    {% endif %}
+
+    {% if mensaje %}
+    <div class="alerta-exito" role="status">{{ mensaje }}</div>
+    {% endif %}
+
+    <h2>Dar de alta trabajador (cuenta rama)</h2>
+    <form method="post" action="/equipo/mi-equipo" class="formulario-columna">
+      <label class="campo">
+        <span>Nombre del trabajador *</span>
+        <input
+          type="text"
+          name="nombre"
+          value="{{ form.nombre }}"
+          placeholder="Ej. Juan Carlos Lopez"
+          required
+          minlength="2"
+        >
+      </label>
+
+      <label class="campo">
+        <span>Correo de acceso *</span>
+        <input
+          type="email"
+          name="correo"
+          value="{{ form.correo }}"
+          placeholder="trabajador@rancho.mx"
+          required
+        >
+      </label>
+
+      <label class="campo">
+        <span>Contrasena inicial (minimo 6 caracteres) *</span>
+        <input
+          type="password"
+          name="contrasena"
+          placeholder="••••••••"
+          required
+          minlength="6"
+        >
+      </label>
+
+      <fieldset class="grupo-permisos">
+        <legend>Permisos en el rancho</legend>
+        <label class="check-permiso">
+          <input type="checkbox" name="permiso_ver" value="1" {% if form.permiso_ver %}checked{% endif %}>
+          <span><strong>Ver</strong> · Consultar animales, partos y pesajes</span>
+        </label>
+        <label class="check-permiso">
+          <input type="checkbox" name="permiso_capturar" value="1" {% if form.permiso_capturar %}checked{% endif %}>
+          <span><strong>Capturar</strong> · Registrar datos nuevos en corral</span>
+        </label>
+        <label class="check-permiso">
+          <input type="checkbox" name="permiso_editar" value="1" {% if form.permiso_editar %}checked{% endif %}>
+          <span><strong>Editar</strong> · Modificar registros existentes</span>
+        </label>
+        <label class="check-permiso">
+          <input type="checkbox" name="permiso_exportar" value="1" {% if form.permiso_exportar %}checked{% endif %}>
+          <span><strong>Exportar</strong> · Descargar reportes y sabana de Excel</span>
+        </label>
+      </fieldset>
+
+      <button type="submit" class="btn-primario">+ Crear cuenta rama</button>
+    </form>
+  </section>
+
+  <section class="formulario-card">
+    <h2>Trabajadores registrados ({{ trabajadores | length }})</h2>
+
+    {% if trabajadores %}
+    <div class="lista-ranchos">
+      {% for t in trabajadores %}
+      <article class="item-rancho {% if not t.activo %}item-inactivo{% endif %}">
+        <div class="cabecera-trabajador">
+          <div>
+            <h3>{{ t.nombre }}</h3>
+            <p>{{ t.correo }}</p>
+          </div>
+          <span class="{% if t.activo %}badge-activo{% else %}badge-inactivo{% endif %}">
+            {% if t.activo %}Activo{% else %}Desactivado{% endif %}
+          </span>
+        </div>
+
+        <form method="post" action="/equipo/mi-equipo/{{ t.usuario_id }}/permisos" class="formulario-columna">
+          <div class="grupo-permisos">
+            <label class="check-permiso">
+              <input type="checkbox" name="permiso_ver" value="1" {% if t.permiso_ver %}checked{% endif %}>
+              <span>Ver</span>
+            </label>
+            <label class="check-permiso">
+              <input type="checkbox" name="permiso_capturar" value="1" {% if t.permiso_capturar %}checked{% endif %}>
+              <span>Capturar</span>
+            </label>
+            <label class="check-permiso">
+              <input type="checkbox" name="permiso_editar" value="1" {% if t.permiso_editar %}checked{% endif %}>
+              <span>Editar</span>
+            </label>
+            <label class="check-permiso">
+              <input type="checkbox" name="permiso_exportar" value="1" {% if t.permiso_exportar %}checked{% endif %}>
+              <span>Exportar</span>
+            </label>
+          </div>
+          <button type="submit" class="btn-secundario">Guardar permisos</button>
+        </form>
+
+        <form method="post" action="/equipo/mi-equipo/{{ t.usuario_id }}/estado" class="form-estado-trabajador">
+          {% if t.activo %}
+          <input type="hidden" name="activo" value="0">
+          <button type="submit" class="btn-peligro">Desactivar cuenta</button>
+          {% else %}
+          <input type="hidden" name="activo" value="1">
+          <button type="submit" class="btn-primario">Reactivar cuenta</button>
+          {% endif %}
+        </form>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="texto-vacio">Aun no has dado de alta trabajadores en tu rancho.</p>
+    {% endif %}
+  </section>
+{% endblock %}
