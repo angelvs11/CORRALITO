@@ -67,3 +67,76 @@ y vuelve a desplegar. En local deja `S3_BUCKET_FOTOS` vacio: las fotos se guarda
 - GitHub Actions: despliegue (ver `.github/workflows/`)
 
 Las llaves y contrasenas van en GitHub > Settings > Secrets and variables > Actions, nunca en el codigo.
+## Backend en EC2 (AWS-03)
+
+| Dato | Valor |
+|---|---|
+| Servicio | Amazon EC2 |
+| Nombre | `oviapp-backend` |
+| Sistema | Ubuntu Server |
+| Tipo | `t3.micro` (elegible para el plan gratuito) |
+| Region / red | us-east-1, misma VPC que `oviapp-db` |
+| Security group | `oviapp-backend-sg` |
+| Rol de la instancia | `oviapp-ec2-ssm-role` (SSM y acceso al bucket de fotos) |
+| Software | Docker, Nginx y Git |
+
+La URL publica se comparte por privado (no se publica aqui).
+
+### Como funciona
+
+```
+Internet -> Nginx (puerto 80) -> contenedor Docker oviapp-backend (127.0.0.1:8000) -> RDS (puerto 5432)
+```
+
+- `oviapp-backend-sg`: SSH (22) solo desde la IP de quien administra, HTTP (80) abierto.
+- `oviapp-db-sg`: permite PostgreSQL (5432) desde `oviapp-backend-sg`.
+- El contenedor solo escucha en `127.0.0.1:8000`; Nginx (`/etc/nginx/sites-available/oviapp`) hace de proxy.
+- Variables de entorno: archivo `/etc/oviapp.env` en el servidor (permisos 600), nunca en el repo. Contiene `DATABASE_URL` (con la contrasena codificada con `urllib.parse.quote`), `SECRET_KEY`, `ENTORNO` y `S3_BUCKET_FOTOS`.
+- Entrar al servidor: `ssh -i <llave.pem> ubuntu@<IP-publica>`, o desde la consola (EC2 > Connect > Session Manager, luego `sudo -iu ubuntu`). La llave `.pem` se guarda fuera del repo y de OneDrive.
+
+### Desplegar desde cero
+
+1. Crear la instancia en la misma VPC que RDS, con `oviapp-backend-sg` y el rol `oviapp-ec2-ssm-role`.
+2. Instalar: `sudo apt update && sudo apt install -y docker.io nginx git`, luego `sudo systemctl enable --now docker` y `sudo usermod -aG docker ubuntu`.
+3. `git clone -b develop https://github.com/angelvs11/CORRALITO.git ~/CORRALITO`
+4. Crear `/etc/oviapp.env` con las variables de arriba (formato en `.env.example`).
+5. Configurar Nginx como proxy a `127.0.0.1:8000` y recargarlo.
+6. Correr `bash /home/ubuntu/CORRALITO/infra/redeploy.sh`.
+
+### Redesplegar a mano
+
+Entrar al servidor y correr `bash /home/ubuntu/CORRALITO/infra/redeploy.sh`. Debe terminar mostrando `{"estado":"ok","base_de_datos":"ok"}`.
+
+### Revisar que funciona
+
+- `docker ps` (estado `Up`) y `docker logs --tail 40 oviapp-backend`.
+- `curl http://<IP-publica>/api/salud`
+
+### Limitaciones conocidas
+
+- La IP publica cambia si la instancia se **detiene** y se vuelve a iniciar (reiniciar no la cambia).
+- La contrasena de RDS la administra Secrets Manager y puede rotarse sola; si se rota, hay que actualizar `/etc/oviapp.env` y volver a correr `redeploy.sh`.
+
+## Despliegue automatico (AWS-05)
+
+Archivo: `.github/workflows/deploy.yml`.
+
+```
+merge a develop -> pytest -> (si pasa) -> credenciales temporales (OIDC) -> AWS Systems Manager -> EC2 corre redeploy.sh
+```
+
+- **Cuando corre:** con cada push a `develop`, o a mano desde la pestana Actions (Run workflow).
+- **Si las pruebas fallan, no se despliega** (el job `deploy` depende de `test`).
+- **Sin llaves guardadas ni puerto 22 abierto:** GitHub pide credenciales temporales al rol `oviapp-github-deploy` por OIDC. Ese rol solo se puede usar desde la rama `develop` de este repo y solo puede mandar comandos a la instancia `oviapp-backend`.
+- **Secretos del repo (no son contrasenas):** `AWS_ROLE_ARN` (ARN del rol) y `EC2_INSTANCE_ID` (ID de la instancia).
+- **Un solo servidor:** hace de ambiente de pruebas (dev). Cuando exista uno de produccion se agrega la rama `main` con su propio job.
+
+### Que hay que tener en AWS
+
+1. Rol `oviapp-ec2-ssm-role` con la politica `AmazonSSMManagedInstanceCore`, asignado a la instancia (aparece Online en Systems Manager > Fleet Manager).
+2. Proveedor OIDC `token.actions.githubusercontent.com` (audiencia `sts.amazonaws.com`) en IAM.
+3. Rol `oviapp-github-deploy` con confianza en `repo:angelvs11/CORRALITO:ref:refs/heads/develop` y una politica que permite `ssm:SendCommand` (documento `AWS-RunShellScript` y esa instancia) y `ssm:GetCommandInvocation`.
+
+### Si el despliegue falla
+
+Abrir la ejecucion en la pestana Actions y leer el log del job `deploy` (muestra lo que respondio el servidor). Se puede redesplegar a mano con el script de arriba.
