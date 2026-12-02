@@ -1,7 +1,7 @@
 """Logica de negocio para registro de partos (NAC-01)."""
 
 from sqlalchemy.orm import Session
-
+from datetime import date, timedelta
 from app.models.animal import Animal
 from app.models.nacimiento import Nacimiento
 
@@ -37,6 +37,13 @@ def registrar_nacimiento(
     if madre.sexo != "hembra":
         raise ErrorNacimiento(
             "La madre seleccionada debe ser hembra."
+        )
+
+    limite = date.today() - timedelta(days=30)
+
+    if fecha_parto < limite:
+        raise ErrorNacimiento(
+            "Parto fuera de tiempo. Solicita el alta a la Asociacion con foto."
         )
 
     nacimiento = Nacimiento(

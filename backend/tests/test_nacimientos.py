@@ -6,7 +6,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 import app.models  # noqa: F401
-
+from datetime import timedelta
 from app.core.db import ESQUEMA, Base
 from app.models.animal import Animal
 from app.services.auth_service import registrar_usuario
@@ -14,6 +14,8 @@ from app.services.nacimiento_service import (
     ErrorNacimiento,
     registrar_nacimiento,
 )
+from fastapi.testclient import TestClient
+from app.main import app
 
 
 @pytest.fixture()
@@ -150,3 +152,51 @@ def test_crea_cria_viva(sesion):
 
     assert animal is not None
     assert animal.madre_id == madre.animal_id
+
+
+def test_no_permite_partos_de_mas_de_30_dias(sesion):
+    productor = registrar_usuario(
+        sesion,
+        nombre="Samuel",
+        correo="samuel4@test.com",
+        contrasena="Password123!",
+        rol="productor",
+        nombre_rancho="Rancho Test",
+    )
+
+    madre = Animal(
+        rancho_id=productor.rancho_id,
+        folio="MADRE002",
+        sexo="hembra",
+        estado="activo",
+    )
+
+    sesion.add(madre)
+    sesion.commit()
+
+    with pytest.raises(ErrorNacimiento) as exc:
+        registrar_nacimiento(
+            db=sesion,
+            rancho_id=productor.rancho_id,
+            madre_id=madre.animal_id,
+            padre_id=None,
+            fecha_parto=date.today() - timedelta(days=31),
+            crias=[],
+        )
+
+    assert "Asociacion" in str(exc.value)
+
+def test_editar_parto_rechazado():
+    cliente = TestClient(app)
+
+    respuesta = cliente.put("/api/nacimientos/123")
+
+    assert respuesta.status_code == 403
+
+
+def test_borrar_parto_rechazado():
+    cliente = TestClient(app)
+
+    respuesta = cliente.delete("/api/nacimientos/123")
+
+    assert respuesta.status_code == 403
