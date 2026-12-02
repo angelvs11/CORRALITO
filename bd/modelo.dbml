@@ -27,13 +27,13 @@ Table agrotech.animales {
   motivo_baja_id uuid
   creado_en timestamptz [not null, default: `now()`]
   Note: '''
-  UNIQUE uq_animales_rancho_folio: (rancho_id, folio)
+  CHECK ck_animales_no_es_su_padre: padre_id IS NULL OR padre_id <> animal_id
+  UNIQUE uq_animales_rancho_arete: (rancho_id, arete)
   CHECK ck_animales_baja_despues_de_nacer: fecha_baja IS NULL OR fecha_nacimiento IS NULL OR fecha_baja >= fecha_nacimiento
+  UNIQUE uq_animales_rancho_folio: (rancho_id, folio)
   CHECK ck_animales_estado: estado IN ('activo', 'vendido', 'muerto', 'desecho')
   CHECK ck_animales_sexo: sexo IN ('hembra', 'macho')
   CHECK ck_animales_no_es_su_madre: madre_id IS NULL OR madre_id <> animal_id
-  UNIQUE uq_animales_rancho_arete: (rancho_id, arete)
-  CHECK ck_animales_no_es_su_padre: padre_id IS NULL OR padre_id <> animal_id
   '''
 }
 
@@ -150,9 +150,9 @@ Table agrotech.nacimientos {
   registrado_por uuid
   creado_en timestamptz [not null, default: `now()`]
   Note: '''
-  CHECK ck_nacimientos_crias_vivas: crias_vivas IS NULL OR (crias_vivas >= 0 AND crias_vivas <= crias_nacidas)
-  CHECK ck_nacimientos_destete_despues_del_parto: fecha_destete IS NULL OR fecha_destete > fecha_parto
   CHECK ck_nacimientos_crias_nacidas: crias_nacidas BETWEEN 1 AND 5
+  CHECK ck_nacimientos_destete_despues_del_parto: fecha_destete IS NULL OR fecha_destete > fecha_parto
+  CHECK ck_nacimientos_crias_vivas: crias_vivas IS NULL OR (crias_vivas >= 0 AND crias_vivas <= crias_nacidas)
   '''
 }
 
@@ -163,10 +163,13 @@ Table agrotech.pesajes {
   fecha date [not null]
   peso_kg numeric(6,2) [not null]
   tipo varchar(30)
+  circunferencia_testicular_cm numeric(5,2)
   registrado_por uuid
   creado_en timestamptz [not null, default: `now()`]
   Note: '''
   CHECK ck_pesajes_peso_positivo: peso_kg > 0
+  CHECK ck_pesajes_tipo: tipo IS NULL OR tipo IN ('nacimiento', 'destete', '120d', '150d', 'evaluacion')
+  CHECK ck_pesajes_circunferencia_positiva: circunferencia_testicular_cm IS NULL OR circunferencia_testicular_cm > 0
   '''
 }
 

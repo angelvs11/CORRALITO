@@ -68,54 +68,10 @@ def test_hay_al_menos_3_catalogos():
     assert {'razas', 'tipos_evento_sanitario', 'motivos_baja'} <= {t.name for t in Base.metadata.tables.values()}
 
 
-def test_animal_tiene_columnas_separadas_y_nacimiento_id():
+def test_animal_tiene_columnas_separadas():
     columnas = Animal.__table__.columns.keys()
-    for col in (
-        'sexo', 'etapa', 'estado_reproductivo', 'estado',
-        'fecha_baja', 'motivo_baja_id', 'rancho_id', 'nacimiento_id',
-    ):
+    for col in ('sexo', 'etapa', 'estado_reproductivo', 'estado', 'fecha_baja', 'motivo_baja_id', 'rancho_id'):
         assert col in columnas
-
-
-def test_valores_por_defecto_tienen_server_default():
-    columnas_con_default = [
-        Animal.__table__.c.estado,
-        Nacimiento.__table__.c.crias_nacidas,
-        Rancho.__table__.c.dias_destete,
-        Rancho.__table__.c.activo,
-        Usuario.__table__.c.activo,
-    ]
-    for col in columnas_con_default:
-        assert col.server_default is not None, f'Falta server_default en {col.table.name}.{col.name}'
-
-
-def test_animal_puede_vincularse_a_nacimiento(db):
-    rancho, madre = _rancho_y_madre(db)
-    parto = Nacimiento(
-        rancho_id=rancho.rancho_id,
-        madre_id=madre.animal_id,
-        fecha_parto=date(2026, 11, 15),
-        crias_nacidas=1,
-        crias_vivas=1,
-    )
-    db.add(parto)
-    db.flush()
-
-    cria = Animal(
-        rancho_id=rancho.rancho_id,
-        nacimiento_id=parto.nacimiento_id,
-        madre_id=madre.animal_id,
-        folio='C1',
-        sexo='hembra',
-        fecha_nacimiento=date(2026, 11, 15),
-    )
-    db.add(cria)
-    db.flush()
-
-    assert cria.nacimiento_id == parto.nacimiento_id
-    assert cria.estado == 'activo'
-    assert rancho.dias_destete == 75
-    assert rancho.activo is True
 
 
 def test_se_crean_las_tablas(db):
@@ -168,4 +124,47 @@ def test_nacimiento_valido_se_acepta(db):
     rancho, madre = _rancho_y_madre(db)
     db.add(Nacimiento(rancho_id=rancho.rancho_id, madre_id=madre.animal_id, fecha_parto=date(2026, 11, 1),
                       crias_nacidas=2, crias_vivas=2, fecha_destete=date(2027, 1, 15)))
+    db.flush()
+
+
+def test_animal_se_liga_a_su_nacimiento(db):
+    rancho, madre = _rancho_y_madre(db)
+    parto = Nacimiento(rancho_id=rancho.rancho_id, madre_id=madre.animal_id,
+                       fecha_parto=date(2026, 11, 1), crias_nacidas=1)
+    db.add(parto)
+    db.flush()
+    cria = Animal(rancho_id=rancho.rancho_id, folio='C1', sexo='macho',
+                  madre_id=madre.animal_id, nacimiento_id=parto.nacimiento_id)
+    db.add(cria)
+    db.flush()
+    assert cria.nacimiento.nacimiento_id == parto.nacimiento_id
+
+
+def test_valores_por_defecto_existen_en_la_bd(db):
+    """Un INSERT por SQL (semillas, importar la Sabana) no debe fallar por NOT NULL."""
+    from sqlalchemy import text
+    rancho_id, animal_id, parto_id = (uuid.uuid4().hex for _ in range(3))
+    db.execute(text("INSERT INTO ranchos (rancho_id, nombre) VALUES (:r, 'R')"), {'r': rancho_id})
+    db.execute(text("INSERT INTO animales (animal_id, rancho_id, folio, sexo) VALUES (:a, :r, 'A1', 'hembra')"),
+               {'a': animal_id, 'r': rancho_id})
+    db.execute(text("INSERT INTO nacimientos (nacimiento_id, rancho_id, madre_id, fecha_parto) "
+                    "VALUES (:n, :r, :a, '2026-11-01')"), {'n': parto_id, 'r': rancho_id, 'a': animal_id})
+    estado = db.execute(text("SELECT estado FROM animales")).scalar()
+    dias, activo = db.execute(text("SELECT dias_destete, activo FROM ranchos")).one()
+    crias = db.execute(text("SELECT crias_nacidas FROM nacimientos")).scalar()
+    assert (estado, dias, bool(activo), crias) == ('activo', 75, True, 1)
+
+
+def test_tipo_de_pesaje_invalido_se_rechaza(db):
+    rancho, madre = _rancho_y_madre(db)
+    db.add(Pesaje(rancho_id=rancho.rancho_id, animal_id=madre.animal_id, fecha=date(2026, 11, 30),
+                  peso_kg=30, tipo='rutina'))
+    _debe_fallar(db)
+
+
+def test_tipos_de_pesaje_validos_se_aceptan(db):
+    rancho, madre = _rancho_y_madre(db)
+    for tipo in ('nacimiento', 'destete', '120d', '150d', 'evaluacion'):
+        db.add(Pesaje(rancho_id=rancho.rancho_id, animal_id=madre.animal_id, fecha=date(2026, 11, 30),
+                      peso_kg=30, tipo=tipo))
     db.flush()

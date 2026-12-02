@@ -1,14 +1,14 @@
 """migracion inicial
 
-Revision ID: e595e102f129
+Revision ID: 38f0b76a330f
 Revises: 
-Create Date: 2026-11-30 21:15:20.010544
+Create Date: 2026-12-02 04:05:00.868509
 """
 from alembic import op
 import sqlalchemy as sa
 
 
-revision = 'e595e102f129'
+revision = '38f0b76a330f'
 down_revision = None
 branch_labels = None
 depends_on = None
@@ -61,8 +61,8 @@ def upgrade():
     sa.Column('nombre', sa.String(length=150), nullable=False),
     sa.Column('municipio', sa.String(length=100), nullable=True),
     sa.Column('estado_geografico', sa.String(length=100), nullable=True),
-    sa.Column('dias_destete', sa.Integer(), server_default=sa.text('75'), nullable=False),
-    sa.Column('activo', sa.Boolean(), server_default=sa.true(), nullable=False),
+    sa.Column('dias_destete', sa.Integer(), server_default='75', nullable=False),
+    sa.Column('activo', sa.Boolean(), server_default=sa.text('true'), nullable=False),
     sa.Column('creado_en', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.CheckConstraint('dias_destete > 0', name='ck_ranchos_dias_destete_positivo'),
     sa.ForeignKeyConstraint(['asociacion_id'], ['agrotech.asociaciones.asociacion_id'], ),
@@ -113,7 +113,7 @@ def upgrade():
     sa.Column('correo', sa.String(length=200), nullable=False),
     sa.Column('contrasena_hash', sa.String(length=255), nullable=False),
     sa.Column('rol', sa.String(length=20), nullable=False),
-    sa.Column('activo', sa.Boolean(), server_default=sa.true(), nullable=False),
+    sa.Column('activo', sa.Boolean(), server_default=sa.text('true'), nullable=False),
     sa.Column('creado_en', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.CheckConstraint("rol IN ('productor', 'trabajador', 'asociacion', 'tecnico')", name='ck_usuarios_rol'),
     sa.ForeignKeyConstraint(['asociacion_id'], ['agrotech.asociaciones.asociacion_id'], ),
@@ -138,7 +138,7 @@ def upgrade():
     sa.Column('fecha_nacimiento', sa.Date(), nullable=True),
     sa.Column('madre_id', sa.Uuid(), nullable=True),
     sa.Column('padre_id', sa.Uuid(), nullable=True),
-    sa.Column('estado', sa.String(length=10), server_default=sa.text("'activo'"), nullable=False),
+    sa.Column('estado', sa.String(length=10), server_default='activo', nullable=False),
     sa.Column('etapa', sa.String(length=30), nullable=True),
     sa.Column('estado_reproductivo', sa.String(length=30), nullable=True),
     sa.Column('criador', sa.String(length=150), nullable=True),
@@ -254,7 +254,7 @@ def upgrade():
     sa.Column('madre_id', sa.Uuid(), nullable=False),
     sa.Column('padre_id', sa.Uuid(), nullable=True),
     sa.Column('fecha_parto', sa.Date(), nullable=False),
-    sa.Column('crias_nacidas', sa.Integer(), server_default=sa.text('1'), nullable=False),
+    sa.Column('crias_nacidas', sa.Integer(), server_default='1', nullable=False),
     sa.Column('crias_vivas', sa.Integer(), nullable=True),
     sa.Column('fecha_destete', sa.Date(), nullable=True),
     sa.Column('foto_url', sa.String(length=500), nullable=True),
@@ -274,7 +274,6 @@ def upgrade():
     op.create_index(op.f('ix_agrotech_nacimientos_fecha_parto'), 'nacimientos', ['fecha_parto'], unique=False, schema='agrotech')
     op.create_index(op.f('ix_agrotech_nacimientos_madre_id'), 'nacimientos', ['madre_id'], unique=False, schema='agrotech')
     op.create_index(op.f('ix_agrotech_nacimientos_rancho_id'), 'nacimientos', ['rancho_id'], unique=False, schema='agrotech')
-    op.create_foreign_key('fk_animales_nacimiento_id', 'animales', 'nacimientos', ['nacimiento_id'], ['nacimiento_id'], source_schema='agrotech', referent_schema='agrotech')
     op.create_table('pesajes',
     sa.Column('pesaje_id', sa.Uuid(), nullable=False),
     sa.Column('rancho_id', sa.Uuid(), nullable=False),
@@ -282,8 +281,11 @@ def upgrade():
     sa.Column('fecha', sa.Date(), nullable=False),
     sa.Column('peso_kg', sa.Numeric(precision=6, scale=2), nullable=False),
     sa.Column('tipo', sa.String(length=30), nullable=True),
+    sa.Column('circunferencia_testicular_cm', sa.Numeric(precision=5, scale=2), nullable=True),
     sa.Column('registrado_por', sa.Uuid(), nullable=True),
     sa.Column('creado_en', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.CheckConstraint("tipo IS NULL OR tipo IN ('nacimiento', 'destete', '120d', '150d', 'evaluacion')", name='ck_pesajes_tipo'),
+    sa.CheckConstraint('circunferencia_testicular_cm IS NULL OR circunferencia_testicular_cm > 0', name='ck_pesajes_circunferencia_positiva'),
     sa.CheckConstraint('peso_kg > 0', name='ck_pesajes_peso_positivo'),
     sa.ForeignKeyConstraint(['animal_id'], ['agrotech.animales.animal_id'], ),
     sa.ForeignKeyConstraint(['rancho_id'], ['agrotech.ranchos.rancho_id'], ),
@@ -293,6 +295,10 @@ def upgrade():
     )
     op.create_index(op.f('ix_agrotech_pesajes_animal_id'), 'pesajes', ['animal_id'], unique=False, schema='agrotech')
     op.create_index(op.f('ix_agrotech_pesajes_rancho_id'), 'pesajes', ['rancho_id'], unique=False, schema='agrotech')
+    # animales <-> nacimientos se referencian entre si: la FK se agrega al final
+    op.create_foreign_key('fk_animales_nacimiento_id', 'animales', 'nacimientos',
+                          ['nacimiento_id'], ['nacimiento_id'],
+                          source_schema='agrotech', referent_schema='agrotech')
     # ### end Alembic commands ###
 
     _sembrar_catalogos()
@@ -327,10 +333,10 @@ def _sembrar_catalogos():
 
 def downgrade():
     # ### commands auto generated by Alembic - please adjust! ###
+    op.drop_constraint('fk_animales_nacimiento_id', 'animales', schema='agrotech', type_='foreignkey')
     op.drop_index(op.f('ix_agrotech_pesajes_rancho_id'), table_name='pesajes', schema='agrotech')
     op.drop_index(op.f('ix_agrotech_pesajes_animal_id'), table_name='pesajes', schema='agrotech')
     op.drop_table('pesajes', schema='agrotech')
-    op.drop_constraint('fk_animales_nacimiento_id', 'animales', schema='agrotech', type_='foreignkey')
     op.drop_index(op.f('ix_agrotech_nacimientos_rancho_id'), table_name='nacimientos', schema='agrotech')
     op.drop_index(op.f('ix_agrotech_nacimientos_madre_id'), table_name='nacimientos', schema='agrotech')
     op.drop_index(op.f('ix_agrotech_nacimientos_fecha_parto'), table_name='nacimientos', schema='agrotech')
