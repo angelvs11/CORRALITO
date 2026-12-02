@@ -1,0 +1,161 @@
+{% extends 'base.html' %}
+{% block titulo %}Corralito - Genealogia Folio {{ ficha.folio }}{% endblock %}
+{% block contenido %}
+  <article class="ficha-contenedor">
+    <!-- Certificado de Registro: Ejemplar raiz -->
+    <div class="ficha-encabezado {% if ficha.sexo == 'hembra' %}encabezado-hembra{% else %}encabezado-macho{% endif %}">
+      <div class="ficha-encabezado-top">
+        <div>
+          <span class="ficha-etiqueta-acta">Certificado de registro · 3 generaciones</span>
+          <h1>Folio {{ ficha.folio }}</h1>
+        </div>
+        <span class="badge-sexo {% if ficha.sexo == 'hembra' %}badge-hembra{% else %}badge-macho{% endif %}">
+          {% if ficha.sexo == 'hembra' %}♀ HEMBRA{% else %}♂ MACHO{% endif %}
+        </span>
+      </div>
+      <p class="tarjeta-animal-meta" style="margin-top: 8px;">
+        {% if ficha.arete %}Arete {{ ficha.arete }} · {% endif %}
+        {% if ficha.siniiga %}SINIIGA {{ ficha.siniiga }} · {% endif %}
+        {% if ficha.raza_nombre %}{{ ficha.raza_nombre }} · {% endif %}
+        {{ ficha.edad_texto }}
+      </p>
+    </div>
+
+    <div class="formulario-card">
+      <div class="acciones-inicio" style="margin-bottom: 16px;">
+        <a href="/animales/{{ ficha.animal_id }}" class="btn-secundario">← Volver a ficha individual</a>
+      </div>
+
+      <!-- Generacion 1: Padres (2) -->
+      <section class="gen-bloque" aria-label="Primera generacion: Padres">
+        <div class="gen-titulo">
+          <span class="gen-badge">1ª Generacion</span>
+          <h2>Padres (Semental y Madre)</h2>
+        </div>
+
+        <div class="gen-lista">
+          {% for nodo in arbol.padres %}
+          <div class="nodo-arbol {% if nodo.sexo == 'hembra' %}nodo-hembra{% else %}nodo-macho{% endif %} {% if nodo.tipo == 'desconocido' %}nodo-desconocido{% endif %}">
+            <div class="nodo-top">
+              <span class="nodo-rol">{{ nodo.rol_parentesco }}</span>
+              {% if nodo.tipo == 'externo' %}
+              <span class="badge-externo">EXTERNO</span>
+              {% elif nodo.navegable %}
+              <span class="badge-interno">EN RANCHO</span>
+              {% endif %}
+            </div>
+            <strong class="nodo-nombre">{{ nodo.etiqueta_principal }}</strong>
+            {% if nodo.etiqueta_secundaria %}
+            <p class="nodo-meta">{{ nodo.etiqueta_secundaria }}</p>
+            {% endif %}
+            {% if nodo.siniiga %}
+            <p class="nodo-meta">SINIIGA: {{ nodo.siniiga }}</p>
+            {% endif %}
+            {% if nodo.navegable and nodo.animal_id %}
+            <div class="nodo-acciones">
+              <a href="/animales/{{ nodo.animal_id }}" class="btn-mini">Ver ficha</a>
+              <a href="/animales/{{ nodo.animal_id }}/genealogia" class="btn-mini btn-mini-verde">Subir arbol ↑</a>
+            </div>
+            {% endif %}
+          </div>
+          {% endfor %}
+        </div>
+      </section>
+
+      <!-- Generacion 2: Abuelos (4) -->
+      <section class="gen-bloque" aria-label="Segunda generacion: Abuelos">
+        <div class="gen-titulo">
+          <span class="gen-badge">2ª Generacion</span>
+          <h2>Abuelos (Linea paterna y materna)</h2>
+        </div>
+
+        <div class="gen-lista">
+          {% for nodo in arbol.abuelos %}
+          <div class="nodo-arbol {% if nodo.sexo == 'hembra' %}nodo-hembra{% else %}nodo-macho{% endif %} {% if nodo.tipo == 'desconocido' %}nodo-desconocido{% endif %}">
+            <div class="nodo-top">
+              <span class="nodo-rol">{{ nodo.rol_parentesco }}</span>
+              {% if nodo.tipo == 'externo' %}
+              <span class="badge-externo">EXTERNO</span>
+              {% elif nodo.navegable %}
+              <span class="badge-interno">EN RANCHO</span>
+              {% endif %}
+            </div>
+            <strong class="nodo-nombre">{{ nodo.etiqueta_principal }}</strong>
+            {% if nodo.etiqueta_secundaria %}
+            <p class="nodo-meta">{{ nodo.etiqueta_secundaria }}</p>
+            {% endif %}
+            {% if nodo.navegable and nodo.animal_id %}
+            <div class="nodo-acciones">
+              <a href="/animales/{{ nodo.animal_id }}" class="btn-mini">Ver ficha</a>
+              <a href="/animales/{{ nodo.animal_id }}/genealogia" class="btn-mini btn-mini-verde">Subir arbol ↑</a>
+            </div>
+            {% endif %}
+          </div>
+          {% endfor %}
+        </div>
+      </section>
+
+      <!-- Generacion 3: Bisabuelos (8) -->
+      <section class="gen-bloque" aria-label="Tercera generacion: Bisabuelos">
+        <div class="gen-titulo">
+          <span class="gen-badge">3ª Generacion</span>
+          <h2>Bisabuelos (Certificado de registro)</h2>
+        </div>
+
+        <div class="gen-lista">
+          {% for nodo in arbol.bisabuelos %}
+          <div class="nodo-arbol {% if nodo.sexo == 'hembra' %}nodo-hembra{% else %}nodo-macho{% endif %} {% if nodo.tipo == 'desconocido' %}nodo-desconocido{% endif %}">
+            <div class="nodo-top">
+              <span class="nodo-rol">{{ nodo.rol_parentesco }}</span>
+              {% if nodo.tipo == 'externo' %}
+              <span class="badge-externo">EXTERNO</span>
+              {% elif nodo.navegable %}
+              <span class="badge-interno">EN RANCHO</span>
+              {% endif %}
+            </div>
+            <strong class="nodo-nombre">{{ nodo.etiqueta_principal }}</strong>
+            {% if nodo.etiqueta_secundaria %}
+            <p class="nodo-meta">{{ nodo.etiqueta_secundaria }}</p>
+            {% endif %}
+            {% if nodo.navegable and nodo.animal_id %}
+            <div class="nodo-acciones">
+              <a href="/animales/{{ nodo.animal_id }}" class="btn-mini">Ver ficha</a>
+              <a href="/animales/{{ nodo.animal_id }}/genealogia" class="btn-mini btn-mini-verde">Subir arbol ↑</a>
+            </div>
+            {% endif %}
+          </div>
+          {% endfor %}
+        </div>
+      </section>
+
+      <!-- Descendencia directa (navegacion hacia abajo: madre/semental -> crias) -->
+      <section class="gen-bloque" aria-label="Descendencia directa">
+        <div class="gen-titulo">
+          <span class="gen-badge">Descendencia</span>
+          <h2>Crias registradas ({{ arbol.crias | length }})</h2>
+        </div>
+
+        {% if arbol.crias %}
+        <div class="lista-animales-cards">
+          {% for c in arbol.crias %}
+          <a href="/animales/{{ c.animal_id }}/genealogia" class="tarjeta-animal {% if c.sexo == 'hembra' %}tarjeta-hembra{% else %}tarjeta-macho{% endif %}">
+            <div class="tarjeta-animal-top">
+              <strong>Folio {{ c.folio }}{% if c.arete %} · Arete {{ c.arete }}{% endif %}</strong>
+              <span class="badge-sexo {% if c.sexo == 'hembra' %}badge-hembra{% else %}badge-macho{% endif %}">
+                {% if c.sexo == 'hembra' %}♀ HEMBRA{% else %}♂ MACHO{% endif %}
+              </span>
+            </div>
+            <p class="tarjeta-animal-meta">
+              {% if c.fecha_nacimiento %}Nac. {{ c.fecha_nacimiento }} · {% endif %}
+              {{ c.otro_progenitor_etiqueta }}
+            </p>
+          </a>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="texto-vacio">Este ejemplar aun no tiene crias registradas.</p>
+        {% endif %}
+      </section>
+    </div>
+  </article>
+{% endblock %}

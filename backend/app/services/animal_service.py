@@ -1,4 +1,4 @@
-"""Logica de negocio para ficha individual e inventario del rebano (CORE-06 / CORE-07)."""
+"""Logica de negocio para ficha individual, inventario y genealogia bidireccional (CORE-06..08)."""
 import calendar
 import math
 import uuid
@@ -26,7 +26,7 @@ POR_PAGINA_MAXIMO = 200
 
 
 class ErrorAnimal(ValueError):
-    """Error de validacion en los datos de la ficha del animal o lote."""
+    """Error de validacion en los datos de la ficha del animal, lote o genealogia."""
 
 
 class AnimalNoEncontrado(LookupError):
@@ -171,6 +171,33 @@ def _normalizar_siniiga(siniiga: str | None) -> str | None:
     return limpio
 
 
+def _es_ancestro_de(
+    db: Session,
+    candidato_id: uuid.UUID,
+    objetivo_id: uuid.UUID,
+    profundidad_max: int = 12,
+) -> bool:
+    """True si objetivo_id aparece en la cadena de ancestros de candidato_id (evita ciclos)."""
+    visitados: set[uuid.UUID] = set()
+    frontera = [candidato_id]
+    nivel = 0
+    while frontera and nivel < profundidad_max:
+        actual_id = frontera.pop(0)
+        if actual_id == objetivo_id:
+            return True
+        if actual_id in visitados:
+            continue
+        visitados.add(actual_id)
+        nodo = db.query(Animal.madre_id, Animal.padre_id).filter(Animal.animal_id == actual_id).first()
+        if nodo is not None:
+            if nodo.madre_id is not None:
+                frontera.append(nodo.madre_id)
+            if nodo.padre_id is not None:
+                frontera.append(nodo.padre_id)
+        nivel += 1
+    return False
+
+
 def _validar_parentesco(
     db: Session,
     rancho_id: uuid.UUID,
@@ -178,7 +205,7 @@ def _validar_parentesco(
     madre_id: uuid.UUID | None,
     padre_id: uuid.UUID | None,
 ) -> None:
-    """Valida que madre sea hembra del mismo rancho y padre sea macho del mismo rancho."""
+    """Valida que madre sea hembra del mismo rancho, padre sea macho y no existan ciclos."""
     if madre_id is not None:
         if animal_id_actual is not None and madre_id == animal_id_actual:
             raise ErrorAnimal('Un animal no puede ser su propia madre.')
@@ -190,6 +217,8 @@ def _validar_parentesco(
             raise ErrorAnimal('La madre seleccionada no pertenece a este rancho.')
         if madre.sexo != 'hembra':
             raise ErrorAnimal('La madre seleccionada debe ser hembra.')
+        if animal_id_actual is not None and _es_ancestro_de(db, madre_id, animal_id_actual):
+            raise ErrorAnimal('Parentesco invalido: la madre seleccionada es descendiente de este animal.')
 
     if padre_id is not None:
         if animal_id_actual is not None and padre_id == animal_id_actual:
@@ -202,6 +231,8 @@ def _validar_parentesco(
             raise ErrorAnimal('El padre seleccionado no pertenece a este rancho.')
         if padre.sexo != 'macho':
             raise ErrorAnimal('El padre seleccionado debe ser macho.')
+        if animal_id_actual is not None and _es_ancestro_de(db, padre_id, animal_id_actual):
+            raise ErrorAnimal('Parentesco invalido: el padre seleccionado es descendiente de este animal.')
 
 
 def _validar_y_preparar_datos(
@@ -218,6 +249,8 @@ def _validar_y_preparar_datos(
     fecha_nacimiento: date | None = None,
     madre_id: uuid.UUID | None = None,
     padre_id: uuid.UUID | None = None,
+    madre_externa: str | None = None,
+    padre_externo: str | None = None,
     etapa: str | None = None,
     estado_reproductivo: str | None = None,
     motivo_ingreso: str | None = None,
@@ -297,6 +330,9 @@ def _validar_y_preparar_datos(
         padre_id=padre_id,
     )
 
+    madre_ext_limpia = None if madre_id is not None else ((madre_externa or '').strip() or None)
+    padre_ext_limpio = None if padre_id is not None else ((padre_externo or '').strip() or None)
+
     return {
         'folio': folio_limpio,
         'arete': arete_limpio,
@@ -308,6 +344,8 @@ def _validar_y_preparar_datos(
         'fecha_nacimiento': fecha_nacimiento,
         'madre_id': madre_id,
         'padre_id': padre_id,
+        'madre_externa': madre_ext_limpia,
+        'padre_externo': padre_ext_limpio,
         'etapa': (etapa or '').strip() or None,
         'estado_reproductivo': (estado_reproductivo or '').strip() or None,
         'motivo_ingreso': motivo_limpio,
@@ -553,11 +591,8 @@ def listar_candidatos_parentesco(
     rancho_id: uuid.UUID,
     excluir_animal_id: uuid.UUID | None = None,
 ) -> tuple[list[Animal], list[Animal]]:
-    """Devuelve (hembras_madres, machos_padres) activos del mismo rancho para los selectores."""
-    consulta = db.query(Animal).filter(
-        Animal.rancho_id == rancho_id,
-        Animal.estado == 'activo',
-    )
+    """Devuelve (hembras_madres, machos_padres) del mismo rancho para los selectores."""
+    consulta = db.query(Animal).filter(Animal.rancho_id == rancho_id)
     if excluir_animal_id is not None:
         consulta = consulta.filter(Animal.animal_id != excluir_animal_id)
     todos = consulta.order_by(Animal.folio.asc()).all()
@@ -630,19 +665,86 @@ def actualizar_animal(
     return animal
 
 
-def construir_ficha_animal(animal: Animal) -> dict:
-    """Construye el diccionario completo de la ficha ('acta de nacimiento') con edad y parentesco."""
+def _etiqueta_animal_corto(animal: Animal) -> str:
+    return f'Folio {animal.folio}' + (f' · Arete {animal.arete}' if animal.arete else '')
+
+
+def listar_crias_de_animal(db: Session, animal: Animal) -> list[dict]:
+    """Devuelve las crias directas (donde animal es madre o padre) dentro del mismo rancho."""
+    crias = (
+        db.query(Animal)
+        .options(
+            joinedload(Animal.raza),
+            joinedload(Animal.madre),
+            joinedload(Animal.padre),
+        )
+        .filter(
+            Animal.rancho_id == animal.rancho_id,
+            or_(
+                Animal.madre_id == animal.animal_id,
+                Animal.padre_id == animal.animal_id,
+            ),
+        )
+        .order_by(Animal.fecha_nacimiento.desc().nulls_last(), Animal.folio.asc())
+        .all()
+    )
+
+    resultado = []
+    for c in crias:
+        if c.madre_id == animal.animal_id:
+            if c.padre is not None:
+                otro = f'Padre: {_etiqueta_animal_corto(c.padre)}'
+            elif c.padre_externo:
+                otro = f'Padre externo: {c.padre_externo}'
+            else:
+                otro = 'Padre: Sin registro'
+        else:
+            if c.madre is not None:
+                otro = f'Madre: {_etiqueta_animal_corto(c.madre)}'
+            elif c.madre_externa:
+                otro = f'Madre externa: {c.madre_externa}'
+            else:
+                otro = 'Madre: Sin registro'
+
+        resultado.append({
+            'animal_id': c.animal_id,
+            'folio': c.folio,
+            'arete': c.arete,
+            'siniiga': c.siniiga,
+            'sexo': c.sexo,
+            'raza_nombre': c.raza.nombre if c.raza is not None else None,
+            'fecha_nacimiento': c.fecha_nacimiento,
+            'estado': c.estado,
+            'otro_progenitor_etiqueta': otro,
+        })
+    return resultado
+
+
+def construir_ficha_animal(animal: Animal, db: Session | None = None) -> dict:
+    """Construye la ficha ('acta de nacimiento') con edad, padres (internos o externos) y crias."""
     edad_meses, edad_dias, edad_texto = calcular_edad_meses_dias(animal.fecha_nacimiento)
 
     if animal.madre is not None:
-        madre_etiqueta = f'Folio {animal.madre.folio}' + (f' · Arete {animal.madre.arete}' if animal.madre.arete else '')
+        madre_etiqueta = _etiqueta_animal_corto(animal.madre)
+        madre_navegable = animal.madre.rancho_id == animal.rancho_id
+    elif animal.madre_externa:
+        madre_etiqueta = f'Externo: {animal.madre_externa}'
+        madre_navegable = False
     else:
         madre_etiqueta = 'Externo / Desconocido'
+        madre_navegable = False
 
     if animal.padre is not None:
-        padre_etiqueta = f'Folio {animal.padre.folio}' + (f' · Arete {animal.padre.arete}' if animal.padre.arete else '')
+        padre_etiqueta = _etiqueta_animal_corto(animal.padre)
+        padre_navegable = animal.padre.rancho_id == animal.rancho_id
+    elif animal.padre_externo:
+        padre_etiqueta = f'Externo: {animal.padre_externo}'
+        padre_navegable = False
     else:
         padre_etiqueta = 'Externo / Desconocido'
+        padre_navegable = False
+
+    crias = listar_crias_de_animal(db, animal) if db is not None else []
 
     return {
         'animal_id': animal.animal_id,
@@ -661,9 +763,14 @@ def construir_ficha_animal(animal: Animal) -> dict:
         'edad_dias': edad_dias,
         'edad_texto': edad_texto,
         'madre_id': animal.madre_id,
+        'madre_externa': animal.madre_externa,
         'madre_etiqueta': madre_etiqueta,
+        'madre_navegable': madre_navegable,
         'padre_id': animal.padre_id,
+        'padre_externo': animal.padre_externo,
         'padre_etiqueta': padre_etiqueta,
+        'padre_navegable': padre_navegable,
+        'crias': crias,
         'estado': animal.estado,
         'etapa': animal.etapa,
         'estado_reproductivo': animal.estado_reproductivo,
@@ -673,4 +780,176 @@ def construir_ficha_animal(animal: Animal) -> dict:
         'foto_url': animal.foto_url,
         'campeonatos': animal.campeonatos,
         'creado_en': animal.creado_en,
+    }
+
+
+def _construir_nodo_ancestro(
+    animal: Animal | None,
+    nombre_externo: str | None,
+    rancho_actual_id: uuid.UUID,
+    rol_parentesco: str,
+    linea: str,
+    sexo_esperado: str,
+) -> dict:
+    """Construye un nodo del arbol genealogico (interno navegable, externo con nombre/folio o desconocido)."""
+    if animal is not None:
+        es_mismo_rancho = animal.rancho_id == rancho_actual_id
+        secundaria_partes = []
+        if animal.arete:
+            secundaria_partes.append(f'Arete {animal.arete}')
+        if animal.raza is not None:
+            secundaria_partes.append(animal.raza.nombre)
+        if not es_mismo_rancho:
+            secundaria_partes.append('Otro rancho')
+
+        return {
+            'rol_parentesco': rol_parentesco,
+            'linea': linea,
+            'sexo': animal.sexo,
+            'tipo': 'interno' if es_mismo_rancho else 'externo',
+            'animal_id': animal.animal_id if es_mismo_rancho else None,
+            'navegable': es_mismo_rancho,
+            'etiqueta_principal': f'Folio {animal.folio}',
+            'etiqueta_secundaria': ' · '.join(secundaria_partes) if secundaria_partes else 'Registrado en rancho',
+            'siniiga': animal.siniiga,
+            'raza_nombre': animal.raza.nombre if animal.raza is not None else None,
+        }
+
+    if nombre_externo:
+        return {
+            'rol_parentesco': rol_parentesco,
+            'linea': linea,
+            'sexo': sexo_esperado,
+            'tipo': 'externo',
+            'animal_id': None,
+            'navegable': False,
+            'etiqueta_principal': nombre_externo,
+            'etiqueta_secundaria': 'Progenitor externo (fuera del rancho)',
+            'siniiga': None,
+            'raza_nombre': None,
+        }
+
+    return {
+        'rol_parentesco': rol_parentesco,
+        'linea': linea,
+        'sexo': sexo_esperado,
+        'tipo': 'desconocido',
+        'animal_id': None,
+        'navegable': False,
+        'etiqueta_principal': 'Sin registro',
+        'etiqueta_secundaria': 'Externo / Desconocido',
+        'siniiga': None,
+        'raza_nombre': None,
+    }
+
+
+def _cargar_animal_por_id(db: Session, animal_id: uuid.UUID | None) -> Animal | None:
+    if animal_id is None:
+        return None
+    return (
+        db.query(Animal)
+        .options(joinedload(Animal.raza))
+        .filter(Animal.animal_id == animal_id)
+        .first()
+    )
+
+
+def construir_arbol_genealogico(db: Session, animal: Animal) -> dict:
+    """Construye el arbol genealogico de 3 generaciones (padres, abuelos, bisabuelos) y crias."""
+    rancho_id = animal.rancho_id
+    ficha = construir_ficha_animal(animal, db=db)
+
+    # Generacion 1: Padres (2)
+    padre = _cargar_animal_por_id(db, animal.padre_id)
+    madre = _cargar_animal_por_id(db, animal.madre_id)
+
+    # Generacion 2: Abuelos (4)
+    abuelo_pat = _cargar_animal_por_id(db, padre.padre_id) if padre else None
+    abuela_pat = _cargar_animal_por_id(db, padre.madre_id) if padre else None
+    abuelo_mat = _cargar_animal_por_id(db, madre.padre_id) if madre else None
+    abuela_mat = _cargar_animal_por_id(db, madre.madre_id) if madre else None
+
+    # Generacion 3: Bisabuelos (8)
+    bis_pp_p = _cargar_animal_por_id(db, abuelo_pat.padre_id) if abuelo_pat else None
+    bis_pp_m = _cargar_animal_por_id(db, abuelo_pat.madre_id) if abuelo_pat else None
+    bis_pm_p = _cargar_animal_por_id(db, abuela_pat.padre_id) if abuela_pat else None
+    bis_pm_m = _cargar_animal_por_id(db, abuela_pat.madre_id) if abuela_pat else None
+
+    bis_mp_p = _cargar_animal_por_id(db, abuelo_mat.padre_id) if abuelo_mat else None
+    bis_mp_m = _cargar_animal_por_id(db, abuelo_mat.madre_id) if abuelo_mat else None
+    bis_mm_p = _cargar_animal_por_id(db, abuela_mat.padre_id) if abuela_mat else None
+    bis_mm_m = _cargar_animal_por_id(db, abuela_mat.madre_id) if abuela_mat else None
+
+    padres = [
+        _construir_nodo_ancestro(
+            padre, animal.padre_externo, rancho_id,
+            'Padre (Semental)', 'paterna', 'macho',
+        ),
+        _construir_nodo_ancestro(
+            madre, animal.madre_externa, rancho_id,
+            'Madre (Vientre)', 'materna', 'hembra',
+        ),
+    ]
+
+    abuelos = [
+        _construir_nodo_ancestro(
+            abuelo_pat, padre.padre_externo if padre else None, rancho_id,
+            'Abuelo paterno', 'paterna', 'macho',
+        ),
+        _construir_nodo_ancestro(
+            abuela_pat, padre.madre_externa if padre else None, rancho_id,
+            'Abuela paterna', 'paterna', 'hembra',
+        ),
+        _construir_nodo_ancestro(
+            abuelo_mat, madre.padre_externo if madre else None, rancho_id,
+            'Abuelo materno', 'materna', 'macho',
+        ),
+        _construir_nodo_ancestro(
+            abuela_mat, madre.madre_externa if madre else None, rancho_id,
+            'Abuela materna', 'materna', 'hembra',
+        ),
+    ]
+
+    bisabuelos = [
+        _construir_nodo_ancestro(
+            bis_pp_p, abuelo_pat.padre_externo if abuelo_pat else None, rancho_id,
+            'Bisabuelo (Padre de Abuelo Pat.)', 'paterna', 'macho',
+        ),
+        _construir_nodo_ancestro(
+            bis_pp_m, abuelo_pat.madre_externa if abuelo_pat else None, rancho_id,
+            'Bisabuela (Madre de Abuelo Pat.)', 'paterna', 'hembra',
+        ),
+        _construir_nodo_ancestro(
+            bis_pm_p, abuela_pat.padre_externo if abuela_pat else None, rancho_id,
+            'Bisabuelo (Padre de Abuela Pat.)', 'paterna', 'macho',
+        ),
+        _construir_nodo_ancestro(
+            bis_pm_m, abuela_pat.madre_externa if abuela_pat else None, rancho_id,
+            'Bisabuela (Madre de Abuela Pat.)', 'paterna', 'hembra',
+        ),
+        _construir_nodo_ancestro(
+            bis_mp_p, abuelo_mat.padre_externo if abuelo_mat else None, rancho_id,
+            'Bisabuelo (Padre de Abuelo Mat.)', 'materna', 'macho',
+        ),
+        _construir_nodo_ancestro(
+            bis_mp_m, abuelo_mat.madre_externa if abuelo_mat else None, rancho_id,
+            'Bisabuela (Madre de Abuelo Mat.)', 'materna', 'hembra',
+        ),
+        _construir_nodo_ancestro(
+            bis_mm_p, abuela_mat.padre_externo if abuela_mat else None, rancho_id,
+            'Bisabuelo (Padre de Abuela Mat.)', 'materna', 'macho',
+        ),
+        _construir_nodo_ancestro(
+            bis_mm_m, abuela_mat.madre_externa if abuela_mat else None, rancho_id,
+            'Bisabuela (Madre de Abuela Mat.)', 'materna', 'hembra',
+        ),
+    ]
+
+    return {
+        'ejemplar': ficha,
+        'generaciones': 3,
+        'padres': padres,
+        'abuelos': abuelos,
+        'bisabuelos': bisabuelos,
+        'crias': ficha['crias'],
     }

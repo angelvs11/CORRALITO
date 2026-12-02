@@ -1,4 +1,4 @@
-"""Rutas HTML mobile-first y API JSON para inventario y ficha individual (CORE-06 / CORE-07)."""
+"""Rutas HTML mobile-first y API JSON para inventario, ficha y genealogia (CORE-06..08)."""
 import uuid
 from datetime import date
 from pathlib import Path
@@ -22,6 +22,7 @@ from app.models.usuario import Usuario
 from app.schemas.animal import (
     AnimalEntrada,
     AnimalFichaSalida,
+    ArbolGenealogicoSalida,
     InventarioPaginadoSalida,
 )
 from app.services.animal_service import (
@@ -30,6 +31,7 @@ from app.services.animal_service import (
     ErrorAnimal,
     actualizar_animal,
     asegurar_catalogo_razas,
+    construir_arbol_genealogico,
     construir_ficha_animal,
     consultar_inventario_paginado,
     crear_animal,
@@ -187,6 +189,8 @@ def pantalla_nuevo_animal(
         'fecha_nacimiento': '',
         'madre_id': '',
         'padre_id': '',
+        'madre_externa': '',
+        'padre_externo': '',
         'etapa': '',
         'estado_reproductivo': '',
         'motivo_ingreso': 'nacimiento',
@@ -238,6 +242,8 @@ async def guardar_nuevo_animal_web(
         'fecha_nacimiento': str(datos_form.get('fecha_nacimiento', '')),
         'madre_id': str(datos_form.get('madre_id', '')),
         'padre_id': str(datos_form.get('padre_id', '')),
+        'madre_externa': str(datos_form.get('madre_externa', '')),
+        'padre_externo': str(datos_form.get('padre_externo', '')),
         'etapa': str(datos_form.get('etapa', '')),
         'estado_reproductivo': str(datos_form.get('estado_reproductivo', '')),
         'motivo_ingreso': str(datos_form.get('motivo_ingreso', '')),
@@ -267,6 +273,8 @@ async def guardar_nuevo_animal_web(
             fecha_nacimiento=_parsear_fecha_opcional(form['fecha_nacimiento']),
             madre_id=_parsear_uuid_opcional(form['madre_id'], 'madre'),
             padre_id=_parsear_uuid_opcional(form['padre_id'], 'padre'),
+            madre_externa=form['madre_externa'],
+            padre_externo=form['padre_externo'],
             etapa=form['etapa'],
             estado_reproductivo=form['estado_reproductivo'],
             motivo_ingreso=form['motivo_ingreso'],
@@ -308,13 +316,13 @@ def ver_ficha_animal_web(
     rancho: Rancho = Depends(requiere_rancho_activo),
     db: Session = Depends(get_db),
 ):
-    """Muestra la ficha individual ('acta de nacimiento') con encabezado rosa/azul segun sexo."""
+    """Muestra la ficha individual ('acta de nacimiento') con enlaces bidireccionales a madre, padre y crias."""
     try:
         animal = obtener_animal_del_rancho(db, rancho.rancho_id, animal_id)
     except AnimalNoEncontrado as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
 
-    ficha = construir_ficha_animal(animal)
+    ficha = construir_ficha_animal(animal, db=db)
     return plantillas.TemplateResponse(
         request,
         'animales/ficha.html',
@@ -324,6 +332,34 @@ def ver_ficha_animal_web(
             'rancho_activo': rancho,
             'ficha': ficha,
             'puede_editar': tiene_permiso(usuario, 'editar'),
+        },
+    )
+
+
+@router.get('/animales/{animal_id}/genealogia')
+def ver_genealogia_animal_web(
+    animal_id: uuid.UUID,
+    request: Request,
+    usuario: Usuario = Depends(requiere_permiso('ver')),
+    rancho: Rancho = Depends(requiere_rancho_activo),
+    db: Session = Depends(get_db),
+):
+    """Muestra el arbol genealogico de 3 generaciones (certificado de registro) y crias."""
+    try:
+        animal = obtener_animal_del_rancho(db, rancho.rancho_id, animal_id)
+    except AnimalNoEncontrado as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+    arbol = construir_arbol_genealogico(db, animal)
+    return plantillas.TemplateResponse(
+        request,
+        'animales/genealogia.html',
+        {
+            'usuario': usuario,
+            'seccion_activa': 'inventario',
+            'rancho_activo': rancho,
+            'arbol': arbol,
+            'ficha': arbol['ejemplar'],
         },
     )
 
@@ -357,6 +393,8 @@ def pantalla_editar_animal(
         'fecha_nacimiento': animal.fecha_nacimiento.isoformat() if animal.fecha_nacimiento else '',
         'madre_id': str(animal.madre_id) if animal.madre_id else '',
         'padre_id': str(animal.padre_id) if animal.padre_id else '',
+        'madre_externa': animal.madre_externa or '',
+        'padre_externo': animal.padre_externo or '',
         'etapa': animal.etapa or '',
         'estado_reproductivo': animal.estado_reproductivo or '',
         'motivo_ingreso': animal.motivo_ingreso or '',
@@ -415,6 +453,8 @@ async def guardar_edicion_animal_web(
         'fecha_nacimiento': str(datos_form.get('fecha_nacimiento', '')),
         'madre_id': str(datos_form.get('madre_id', '')),
         'padre_id': str(datos_form.get('padre_id', '')),
+        'madre_externa': str(datos_form.get('madre_externa', '')),
+        'padre_externo': str(datos_form.get('padre_externo', '')),
         'etapa': str(datos_form.get('etapa', '')),
         'estado_reproductivo': str(datos_form.get('estado_reproductivo', '')),
         'motivo_ingreso': str(datos_form.get('motivo_ingreso', '')),
@@ -443,6 +483,8 @@ async def guardar_edicion_animal_web(
             fecha_nacimiento=_parsear_fecha_opcional(form['fecha_nacimiento']),
             madre_id=_parsear_uuid_opcional(form['madre_id'], 'madre'),
             padre_id=_parsear_uuid_opcional(form['padre_id'], 'padre'),
+            madre_externa=form['madre_externa'],
+            padre_externo=form['padre_externo'],
             etapa=form['etapa'],
             estado_reproductivo=form['estado_reproductivo'],
             motivo_ingreso=form['motivo_ingreso'],
@@ -529,7 +571,7 @@ def api_listar_animales(
         limite=limite,
         offset=offset,
     )
-    return [construir_ficha_animal(a) for a in animales]
+    return [construir_ficha_animal(a, db=db) for a in animales]
 
 
 @router.post('/api/animales', response_model=AnimalFichaSalida, status_code=status.HTTP_201_CREATED)
@@ -554,6 +596,8 @@ def api_crear_animal(
             fecha_nacimiento=entrada.fecha_nacimiento,
             madre_id=entrada.madre_id,
             padre_id=entrada.padre_id,
+            madre_externa=entrada.madre_externa,
+            padre_externo=entrada.padre_externo,
             etapa=entrada.etapa,
             estado_reproductivo=entrada.estado_reproductivo,
             motivo_ingreso=entrada.motivo_ingreso,
@@ -562,7 +606,7 @@ def api_crear_animal(
             foto_url=entrada.foto_url,
             campeonatos=entrada.campeonatos,
         )
-        return construir_ficha_animal(animal)
+        return construir_ficha_animal(animal, db=db)
     except ErrorAnimal as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
@@ -574,12 +618,27 @@ def api_obtener_ficha_animal(
     rancho: Rancho = Depends(requiere_rancho_activo),
     db: Session = Depends(get_db),
 ):
-    """Devuelve la ficha individual ('acta de nacimiento') de un animal del rancho."""
+    """Devuelve la ficha individual ('acta de nacimiento') con padres y crias."""
     try:
         animal = obtener_animal_del_rancho(db, rancho.rancho_id, animal_id)
     except AnimalNoEncontrado as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
-    return construir_ficha_animal(animal)
+    return construir_ficha_animal(animal, db=db)
+
+
+@router.get('/api/animales/{animal_id}/genealogia', response_model=ArbolGenealogicoSalida)
+def api_obtener_genealogia_animal(
+    animal_id: uuid.UUID,
+    usuario: Usuario = Depends(requiere_permiso('ver')),
+    rancho: Rancho = Depends(requiere_rancho_activo),
+    db: Session = Depends(get_db),
+):
+    """Devuelve el arbol genealogico de 3 generaciones (padres, abuelos, bisabuelos) y crias."""
+    try:
+        animal = obtener_animal_del_rancho(db, rancho.rancho_id, animal_id)
+    except AnimalNoEncontrado as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    return construir_arbol_genealogico(db, animal)
 
 
 @router.put('/api/animales/{animal_id}', response_model=AnimalFichaSalida)
@@ -606,6 +665,8 @@ def api_actualizar_animal(
             fecha_nacimiento=entrada.fecha_nacimiento,
             madre_id=entrada.madre_id,
             padre_id=entrada.padre_id,
+            madre_externa=entrada.madre_externa,
+            padre_externo=entrada.padre_externo,
             etapa=entrada.etapa,
             estado_reproductivo=entrada.estado_reproductivo,
             motivo_ingreso=entrada.motivo_ingreso,
@@ -614,7 +675,7 @@ def api_actualizar_animal(
             foto_url=entrada.foto_url,
             campeonatos=entrada.campeonatos,
         )
-        return construir_ficha_animal(animal)
+        return construir_ficha_animal(animal, db=db)
     except AnimalNoEncontrado as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except ErrorAnimal as exc:

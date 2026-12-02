@@ -1,4 +1,4 @@
-"""Modelo Animal: ficha del ovino (resena / acta de nacimiento). Nunca se borra."""
+"""Modelo Animal: ficha del ovino (resena / acta de nacimiento) y genealogia. Nunca se borra."""
 import uuid
 from datetime import date, datetime
 
@@ -68,10 +68,14 @@ class Animal(Base):
     sexo: Mapped[str] = mapped_column(String(10))
     color: Mapped[str | None] = mapped_column(String(50))
     fecha_nacimiento: Mapped[date | None] = mapped_column(Date)
+
+    # Genealogia: progenitores internos (FK) o externos (nombre/folio fuera del rancho)
     madre_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey('animales.animal_id'), nullable=True, index=True)
     padre_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey('animales.animal_id'), nullable=True, index=True)
+    madre_externa: Mapped[str | None] = mapped_column(String(150))
+    padre_externo: Mapped[str | None] = mapped_column(String(150))
 
     # Tres columnas separadas (regla de AGENTS.md)
     estado: Mapped[str] = mapped_column(String(10), default='activo', server_default=text("'activo'"))
