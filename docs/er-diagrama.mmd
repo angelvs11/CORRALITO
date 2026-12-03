@@ -1,0 +1,167 @@
+erDiagram
+    asociaciones ||--o{ ranchos : agrupa
+    asociaciones ||--o{ usuarios : "tiene (asociacion)"
+    ranchos ||--o{ usuarios : tiene
+    ranchos ||--o{ corrales : tiene
+    ranchos ||--o{ animales : tiene
+    corrales ||--o{ animales : aloja
+    razas ||--o{ animales : clasifica
+    motivos_baja ||--o{ animales : "motivo de baja"
+    motivos_baja ||--o{ bajas : clasifica
+    tipos_evento_sanitario ||--o{ eventos_sanitarios : clasifica
+    animales ||--o{ animales : "madre_id / padre_id"
+    animales ||--o{ nacimientos : "madre_id / padre_id"
+    animales ||--o{ pesajes : tiene
+    animales ||--o{ eventos_sanitarios : tiene
+    animales ||--o{ bajas : "se da de baja"
+    ranchos ||--o{ nacimientos : registra
+    ranchos ||--o{ pesajes : registra
+    ranchos ||--o{ eventos_sanitarios : registra
+    ranchos ||--o{ bajas : registra
+    ranchos ||--o{ formulas : define
+    ranchos ||--o{ precios_ingredientes : "precio por kg"
+    ranchos ||--o{ bitacora_correcciones : audita
+    usuarios ||--o{ bitacora_correcciones : corrige
+    ingredientes ||--o{ precios_ingredientes : tiene
+    ingredientes ||--o{ formulas_ingredientes : compone
+    formulas ||--o{ formulas_ingredientes : incluye
+
+    asociaciones {
+        uuid asociacion_id PK
+        string nombre UK
+        timestamptz creado_en
+    }
+    ranchos {
+        uuid rancho_id PK
+        uuid asociacion_id FK
+        string nombre
+        int dias_destete
+        bool activo
+        timestamptz creado_en
+    }
+    usuarios {
+        uuid usuario_id PK
+        uuid rancho_id FK
+        uuid asociacion_id FK
+        string correo UK
+        string contrasena_hash
+        string rol
+        bool activo
+        timestamptz creado_en
+    }
+    corrales {
+        uuid corral_id PK
+        uuid rancho_id FK
+        string nombre
+    }
+    razas {
+        uuid raza_id PK
+        string nombre UK
+        string proposito
+        bool activo
+    }
+    tipos_evento_sanitario {
+        uuid tipo_evento_sanitario_id PK
+        string nombre UK
+        bool requiere_proxima_dosis
+        bool activo
+    }
+    motivos_baja {
+        uuid motivo_baja_id PK
+        string nombre UK
+        string categoria
+        bool activo
+    }
+    animales {
+        uuid animal_id PK
+        uuid rancho_id FK
+        uuid corral_id FK
+        uuid raza_id FK
+        string folio
+        string arete
+        string siniiga
+        string sexo
+        string estado
+        string etapa
+        string estado_reproductivo
+        uuid madre_id FK
+        uuid padre_id FK
+        date fecha_nacimiento
+        date fecha_baja
+        uuid motivo_baja_id FK
+        timestamptz creado_en
+    }
+    nacimientos {
+        uuid nacimiento_id PK
+        uuid rancho_id FK
+        uuid madre_id FK
+        uuid padre_id FK
+        date fecha_parto
+        int crias_nacidas
+        int crias_vivas
+        date fecha_destete
+        timestamptz creado_en
+    }
+    pesajes {
+        uuid pesaje_id PK
+        uuid rancho_id FK
+        uuid animal_id FK
+        date fecha
+        numeric peso_kg
+        timestamptz creado_en
+    }
+    eventos_sanitarios {
+        uuid evento_sanitario_id PK
+        uuid rancho_id FK
+        uuid animal_id FK
+        uuid tipo_evento_sanitario_id FK
+        date fecha
+        date fecha_proxima
+        timestamptz creado_en
+    }
+    bajas {
+        uuid baja_id PK
+        uuid rancho_id FK
+        uuid animal_id FK
+        uuid motivo_baja_id FK
+        string tipo
+        date fecha
+        numeric precio
+        timestamptz creado_en
+    }
+    ingredientes {
+        uuid ingrediente_id PK
+        string nombre UK
+        numeric proteina_pct
+    }
+    precios_ingredientes {
+        uuid precio_ingrediente_id PK
+        uuid rancho_id FK
+        uuid ingrediente_id FK
+        numeric precio_kg
+    }
+    formulas {
+        uuid formula_id PK
+        uuid rancho_id FK
+        string nombre
+        timestamptz creado_en
+    }
+    formulas_ingredientes {
+        uuid formula_ingrediente_id PK
+        uuid rancho_id FK
+        uuid formula_id FK
+        uuid ingrediente_id FK
+        numeric porcentaje
+    }
+    bitacora_correcciones {
+        uuid bitacora_correccion_id PK
+        uuid rancho_id FK
+        string tabla
+        uuid registro_id
+        string campo
+        text valor_anterior
+        text valor_nuevo
+        text motivo
+        uuid usuario_id FK
+        timestamptz fecha
+    }
