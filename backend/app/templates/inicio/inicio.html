@@ -1,0 +1,161 @@
+{% extends 'base.html' %}
+{% block titulo %}Corralito - Inicio{% endblock %}
+{% block clase_body %}pagina-inicio{% endblock %}
+{% block contenido %}
+  <section class="tarjeta-bienvenida">
+    <h1>Hola, {{ usuario.nombre }}</h1>
+    <p class="subtitulo">
+      Rol: <strong>{{ usuario.rol | capitalize }}</strong>
+      {% if rancho_activo %} · Rancho activo: <strong>{{ rancho_activo.nombre }}</strong>{% endif %}
+    </p>
+    <div class="acciones-inicio">
+      <a href="/ranchos/mi-rancho" class="btn-primario">
+        {% if usuario.rol in ('asociacion', 'tecnico') %}Ver detalle del rancho activo{% else %}Administrar Mi rancho{% endif %}
+      </a>
+      {% if usuario.rol == 'productor' %}
+      <a href="/equipo/mi-equipo" class="btn-secundario">Mi equipo (Cuentas rama)</a>
+      {% endif %}
+    </div>
+  </section>
+
+  {# IND-06: panel de reportes del rancho activo #}
+  <section class="panel-reportes" aria-label="Panel de reportes" data-panel="rancho">
+    <h2 class="panel-titulo">Panel de {{ rancho_activo.nombre if rancho_activo else 'tu rancho' }}</h2>
+    {% if panel.tarjetas %}
+    <p class="subtitulo">Toca una tarjeta para ver su detalle. Datos al {{ panel.hoy.isoformat() }}.</p>
+    <div class="panel-lista">
+      {% for t in panel.tarjetas %}
+      {% set clases = 'panel-tarjeta panel-' ~ t.estado ~ (' panel-alerta' if t.alerta else '') %}
+      {% if t.href %}
+      <a href="{{ t.href }}" class="{{ clases }}" data-tarjeta="{{ t.clave }}"{% if t.clave == 'desecho' %} data-contador="desecho"{% endif %}>
+      {% else %}
+      <div class="{{ clases }}" data-tarjeta="{{ t.clave }}" aria-disabled="true">
+      {% endif %}
+        <strong>{{ t.valor }}</strong>
+        <span class="panel-tarjeta-titulo">{{ t.titulo }}</span>
+        {% if t.detalle and t.estado == 'ok' %}<span class="panel-tarjeta-detalle">{{ t.detalle }}</span>{% endif %}
+        {% if t.etiquetas %}
+        <span class="panel-etiquetas">
+          {% for e in t.etiquetas %}<span class="badge-sexo badge-{{ e.clase }}">{{ e.texto }}</span>{% endfor %}
+        </span>
+        {% endif %}
+        {% if t.lineas %}
+        <span class="panel-lineas">{% for l in t.lineas %}<span>{{ l }}</span>{% endfor %}</span>
+        {% endif %}
+        <span class="panel-pie">
+          {% if t.alerta %}<span class="panel-estado estado-alerta">Atencion</span>
+          {% elif t.estado == 'sin_datos' %}<span class="panel-estado estado-vacio">Sin datos</span>
+          {% elif t.estado == 'proximamente' %}<span class="panel-estado estado-pronto">Proximamente</span>
+          {% else %}<span class="panel-estado estado-ok">Al dia</span>{% endif %}
+          {% if t.href %}<span class="panel-ver">Ver detalle &rsaquo;</span>{% endif %}
+        </span>
+      {% if t.href %}</a>{% else %}</div>{% endif %}
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="texto-vacio">Sin datos: todavia no tienes un rancho activo.</p>
+    {% endif %}
+  </section>
+
+  {% if panel.es_multi_rancho %}
+  <section class="panel-reportes" aria-label="Resumen por rancho afiliado" data-panel="asociacion">
+    <h2 class="panel-titulo">Resumen por rancho afiliado</h2>
+    <p class="subtitulo">Cada rancho se muestra por separado. Toca uno para ver su panel completo.</p>
+    {% if panel.ranchos_afiliados %}
+    <div class="panel-lista">
+      {% for r in panel.ranchos_afiliados %}
+      <form method="post" action="/ranchos/seleccionar" class="panel-tarjeta panel-rancho{% if rancho_activo and r.rancho_id == rancho_activo.rancho_id %} panel-rancho-activo{% endif %}" data-rancho="{{ r.rancho_id }}">
+        <input type="hidden" name="rancho_id" value="{{ r.rancho_id }}">
+        <input type="hidden" name="siguiente" value="/">
+        <span class="panel-tarjeta-titulo">{{ r.nombre }}{% if r.municipio %} ({{ r.municipio }}){% endif %}</span>
+        <span class="panel-lineas">
+          <span>Animales activos: {{ r.animales }}</span>
+          <span>Partos del mes: {{ r.partos_mes }}</span>
+          <span>Mortalidad: {{ r.mortalidad }}{% if r.alerta_mortalidad %} (arriba de la meta){% endif %}</span>
+          <span>Revisar para desecho: {{ r.desecho }}</span>
+        </span>
+        <button type="submit" class="btn-secundario">
+          {% if rancho_activo and r.rancho_id == rancho_activo.rancho_id %}Panel abierto arriba{% else %}Ver panel de este rancho{% endif %}
+        </button>
+      </form>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="texto-vacio">Sin datos: no hay ranchos afiliados a tu asociacion.</p>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  {% if rancho_activo and (usuario.rol == 'productor' or (usuario.rol == 'trabajador' and usuario.permiso_capturar)) %}
+  <section class="formulario-card" aria-label="Captura rapida en corral">
+    <h2>Captura rapida en corral</h2>
+    <p class="subtitulo">Los registros capturados aqui se guardan de inmediato en {{ rancho_activo.nombre }}.</p>
+    <form method="post" action="/equipo/capturas" class="formulario-columna">
+      <label class="campo">
+        <span>Folio del animal *</span>
+        <input type="text" name="folio" placeholder="Ej. 0205" required>
+      </label>
+      <label class="campo">
+        <span>Sexo *</span>
+        <select name="sexo">
+          <option value="hembra">Hembra</option>
+          <option value="macho">Macho</option>
+        </select>
+      </label>
+      <label class="campo">
+        <span>Arete (Opcional)</span>
+        <input type="text" name="arete" placeholder="Ej. 8910">
+      </label>
+      <button type="submit" class="btn-primario">+ Registrar animal</button>
+    </form>
+  </section>
+  {% endif %}
+
+  {% if resumen %}
+  <details class="formulario-card registros-rancho" aria-label="Registros del rancho activo">
+    <summary>Ver registros de {{ rancho_activo.nombre }}</summary>
+
+    <h3>Animales activos</h3>
+    {% if resumen.animales %}
+    <ul class="lista-resumen">
+      {% for a in resumen.animales %}
+      <li>
+        <strong>Folio {{ a.folio }}</strong>{% if a.arete %} · Arete {{ a.arete }}{% endif %}
+        <span>{{ a.sexo | capitalize }}{% if a.etapa %} · {{ a.etapa }}{% endif %}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="texto-vacio">Sin animales registrados en este rancho.</p>
+    {% endif %}
+
+    <h3>Partos registrados</h3>
+    {% if resumen.partos %}
+    <ul class="lista-resumen">
+      {% for p in resumen.partos %}
+      <li>
+        <strong>Madre {{ p.madre_folio }}</strong> · {{ p.fecha_parto }}
+        <span>{{ p.crias_nacidas }} nacidas{% if p.crias_vivas is not none %} ({{ p.crias_vivas }} vivas){% endif %}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="texto-vacio">Sin partos registrados en este rancho.</p>
+    {% endif %}
+
+    <h3>Pesajes recientes</h3>
+    {% if resumen.pesajes %}
+    <ul class="lista-resumen">
+      {% for w in resumen.pesajes %}
+      <li>
+        <strong>Folio {{ w.animal_folio }}</strong> · {{ w.peso_kg }} kg
+        <span>{{ w.fecha }}{% if w.tipo %} · {{ w.tipo }}{% endif %}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="texto-vacio">Sin pesajes registrados en este rancho.</p>
+    {% endif %}
+  </details>
+  {% endif %}
+{% endblock %}

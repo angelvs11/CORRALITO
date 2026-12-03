@@ -1,0 +1,159 @@
+{% extends 'base.html' %}
+{% block titulo %}Corralito - {% if animal %}Editar ficha{% else %}Alta de animal{% endif %}{% endblock %}
+{% block contenido %}
+  <section class="formulario-card">
+    <h1>{% if animal %}Editar ficha · Folio {{ animal.folio }}{% else %}Registrar ovino (Acta){% endif %}</h1>
+    <p class="subtitulo">{{ rancho_activo.nombre }} · Resena individual mobile-first.</p>
+
+    {% if error %}
+    <div class="alerta-error" role="alert">{{ error }}</div>
+    {% endif %}
+
+    <form
+      method="post"
+      action="{% if animal %}/animales/{{ animal.animal_id }}/editar{% else %}/animales/nuevo{% endif %}"
+      enctype="multipart/form-data"
+      class="formulario-columna"
+    >
+      <label class="campo">
+        <span>Folio del rancho *</span>
+        <input type="text" name="folio" value="{{ form.folio }}" placeholder="Ej. 0142" required>
+      </label>
+
+      <label class="campo">
+        <span>Arete</span>
+        <input type="text" name="arete" value="{{ form.arete }}" placeholder="Ej. 8841">
+      </label>
+
+      <label class="campo">
+        <span>Chip SINIIGA (prefijo 484)</span>
+        <input type="text" name="siniiga" value="{{ form.siniiga }}" placeholder="484000012345">
+      </label>
+
+      <label class="campo">
+        <span>Sexo *</span>
+        <select name="sexo" required>
+          <option value="hembra" {% if form.sexo == 'hembra' %}selected{% endif %}>♀ Hembra</option>
+          <option value="macho" {% if form.sexo == 'macho' %}selected{% endif %}>♂ Macho</option>
+        </select>
+      </label>
+
+      <label class="campo">
+        <span>Raza</span>
+        <select name="raza_id">
+          <option value="">-- Seleccionar raza --</option>
+          {% for r in razas %}
+          <option value="{{ r.raza_id }}" {% if form.raza_id == (r.raza_id | string) %}selected{% endif %}>
+            {{ r.nombre }}
+          </option>
+          {% endfor %}
+        </select>
+      </label>
+
+      <label class="campo">
+        <span>Lote / Corral</span>
+        <select name="corral_id">
+          <option value="">-- Sin lote asignado --</option>
+          {% for c in corrales %}
+          <option value="{{ c.corral_id }}" {% if form.corral_id == (c.corral_id | string) %}selected{% endif %}>
+            {{ c.nombre }}
+          </option>
+          {% endfor %}
+        </select>
+      </label>
+
+      <label class="campo">
+        <span>Color</span>
+        <input type="text" name="color" value="{{ form.color }}" placeholder="Ej. Blanco, Canelo, Pinto">
+      </label>
+
+      <label class="campo">
+        <span>Fecha de nacimiento</span>
+        <input type="date" name="fecha_nacimiento" value="{{ form.fecha_nacimiento }}">
+      </label>
+
+      <label class="campo">
+        <span>Madre en el rancho (solo hembras)</span>
+        <select name="madre_id">
+          <option value="">Externo / Desconocido</option>
+          {% for m in madres %}
+          <option value="{{ m.animal_id }}" {% if form.madre_id == (m.animal_id | string) %}selected{% endif %}>
+            Folio {{ m.folio }}{% if m.arete %} · Arete {{ m.arete }}{% endif %}
+          </option>
+          {% endfor %}
+        </select>
+      </label>
+
+      <label class="campo">
+        <span>Nombre / folio de madre externa (si no esta en el rancho)</span>
+        <input type="text" name="madre_externa" value="{{ form.madre_externa }}" placeholder="Ej. Borrega Externa #210 - Rancho Los Altos">
+      </label>
+
+      <label class="campo">
+        <span>Padre / Semental en el rancho (solo machos)</span>
+        <select name="padre_id">
+          <option value="">Externo / Desconocido</option>
+          {% for p in padres %}
+          <option value="{{ p.animal_id }}" {% if form.padre_id == (p.animal_id | string) %}selected{% endif %}>
+            Folio {{ p.folio }}{% if p.arete %} · Arete {{ p.arete }}{% endif %}
+          </option>
+          {% endfor %}
+        </select>
+      </label>
+
+      <label class="campo">
+        <span>Nombre / folio de semental externo (si no esta en el rancho)</span>
+        <input type="text" name="padre_externo" value="{{ form.padre_externo }}" placeholder="Ej. Semental Dorper #412 - Genetica Sur">
+      </label>
+
+      <label class="campo">
+        <span>Motivo de ingreso</span>
+        <select name="motivo_ingreso">
+          <option value="">-- Seleccionar motivo --</option>
+          {% for m in motivos_ingreso %}
+          <option value="{{ m }}" {% if form.motivo_ingreso == m %}selected{% endif %}>
+            {{ m | capitalize }}
+          </option>
+          {% endfor %}
+        </select>
+      </label>
+
+      <label class="campo">
+        <span>Criador</span>
+        <input type="text" name="criador" value="{{ form.criador }}" placeholder="Nombre del criador original">
+      </label>
+
+      <label class="campo">
+        <span>Propietario actual</span>
+        <input type="text" name="propietario" value="{{ form.propietario }}" placeholder="Nombre del propietario actual">
+      </label>
+
+      <label class="campo">
+        <span>Etapa de vida (Opcional)</span>
+        <input type="text" name="etapa" value="{{ form.etapa }}" placeholder="Ej. Cria, Destete, Adulta, Semental">
+      </label>
+
+      <label class="campo">
+        <span>Estado reproductivo (Opcional)</span>
+        <input type="text" name="estado_reproductivo" value="{{ form.estado_reproductivo }}" placeholder="Ej. Lactancia, Gestante, Vacia, Semental activo">
+      </label>
+
+      <label class="campo">
+        <span>Fotografia del animal (JPG, PNG, WEBP)</span>
+        <input type="file" name="foto" accept="image/*">
+      </label>
+
+      <label class="campo">
+        <span>Campeonatos ganados</span>
+        <textarea name="campeonatos" rows="3" placeholder="Ej. 1er lugar Categoría Borrega Pelibuey - Expo Jalisco 2026">{{ form.campeonatos }}</textarea>
+      </label>
+
+      <button type="submit" class="btn-primario">
+        {% if animal %}Guardar cambios{% else %}Guardar ficha del animal{% endif %}
+      </button>
+      <a href="{% if animal %}/animales/{{ animal.animal_id }}{% else %}/animales{% endif %}" class="btn-secundario">
+        Cancelar
+      </a>
+    </form>
+  </section>
+{% endblock %}

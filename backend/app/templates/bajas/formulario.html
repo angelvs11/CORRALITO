@@ -1,0 +1,71 @@
+{% extends 'base.html' %}
+{% block titulo %}Corralito - Registrar baja{% endblock %}
+{% block contenido %}
+  <section class="formulario-card">
+    <h1>Registrar baja</h1>
+    <p class="subtitulo">{{ rancho_activo.nombre }} · El animal sale del inventario pero su ficha se conserva.</p>
+
+    {% if error %}
+    <div class="alerta-error" role="alert">{{ error }}</div>
+    {% endif %}
+
+    <form method="post" action="/bajas/nueva" class="formulario-columna">
+      <label class="campo">
+        <span>Animal *</span>
+        <select name="animal_id" required>
+          <option value="">-- Seleccionar animal --</option>
+          {% for a in animales %}
+          <option value="{{ a.animal_id }}" {% if form.animal_id == (a.animal_id | string) %}selected{% endif %}>
+            Folio {{ a.folio }}{% if a.arete %} · Arete {{ a.arete }}{% endif %} · {{ a.sexo | capitalize }}
+          </option>
+          {% endfor %}
+        </select>
+      </label>
+
+      <fieldset class="grupo-permisos">
+        <legend>Tipo de baja *</legend>
+        {% for tipo, etiqueta in etiquetas_tipo.items() %}
+        <label class="check-permiso">
+          <input type="radio" name="tipo" value="{{ tipo }}" {% if form.tipo == tipo %}checked{% endif %} required>
+          {{ etiqueta }}
+        </label>
+        {% endfor %}
+      </fieldset>
+
+      <label class="campo">
+        <span>Fecha *</span>
+        <input type="date" name="fecha" value="{{ form.fecha }}" max="{{ hoy }}" required>
+      </label>
+
+      <label class="campo">
+        <span>Causa *</span>
+        <select name="motivo_baja_id" required>
+          <option value="">-- Seleccionar causa --</option>
+          {% for m in motivos %}
+          <option value="{{ m.motivo_baja_id }}" {% if form.motivo_baja_id == (m.motivo_baja_id | string) %}selected{% endif %}>
+            {{ m.nombre }}
+          </option>
+          {% endfor %}
+        </select>
+      </label>
+
+      <label class="campo">
+        <span>Detalle (opcional)</span>
+        <textarea name="detalle" rows="3" placeholder="Ej. neumonia a los 10 dias, la encontraron en la manana">{{ form.detalle }}</textarea>
+      </label>
+
+      <label class="campo">
+        <span>Precio de venta (solo si fue venta)</span>
+        <input type="text" inputmode="decimal" name="precio" value="{{ form.precio }}" placeholder="Ej. 3500">
+      </label>
+
+      <label class="campo">
+        <span>Comprador (solo si fue venta)</span>
+        <input type="text" name="comprador" value="{{ form.comprador }}" placeholder="Nombre del comprador o rastro">
+      </label>
+
+      <button type="submit" class="btn-primario">Guardar baja</button>
+      <a href="/bajas" class="btn-secundario">Cancelar</a>
+    </form>
+  </section>
+{% endblock %}

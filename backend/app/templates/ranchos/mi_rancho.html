@@ -1,0 +1,206 @@
+{% extends 'base.html' %}
+{% block titulo %}Corralito - {% if usuario.rol in ('asociacion', 'tecnico') %}Rancho activo{% else %}Mi rancho{% endif %}{% endblock %}
+{% block contenido %}
+  <section class="formulario-card">
+    <h1>{% if usuario.rol in ('asociacion', 'tecnico') %}Rancho activo{% else %}Mi rancho{% endif %}</h1>
+    <p class="subtitulo">
+      {% if usuario.rol == 'productor' %}
+        Administra los datos generales de tu unidad de produccion ovina.
+      {% elif usuario.rol == 'trabajador' %}
+        Consulta los datos del rancho asignado a tu cuenta.
+      {% else %}
+        Consulta los datos, animales, partos y pesajes del rancho seleccionado en tu asociacion.
+      {% endif %}
+    </p>
+
+    {% if error %}
+    <div class="alerta-error" role="alert">{{ error }}</div>
+    {% endif %}
+
+    {% if mensaje %}
+    <div class="alerta-exito" role="status">{{ mensaje }}</div>
+    {% endif %}
+
+    {% if usuario.rol == 'productor' %}
+    <form method="post" action="/ranchos/mi-rancho" class="formulario-columna">
+      <label class="campo">
+        <span>Nombre del rancho *</span>
+        <input
+          type="text"
+          name="nombre"
+          value="{{ form.nombre }}"
+          placeholder="Ej. Rancho La Esperanza"
+          required
+          minlength="2"
+        >
+      </label>
+
+      <label class="campo">
+        <span>Domicilio</span>
+        <input
+          type="text"
+          name="domicilio"
+          value="{{ form.domicilio }}"
+          placeholder="Ej. Camino Real km 4.5, Predio El Mezquite"
+        >
+      </label>
+
+      <label class="campo">
+        <span>Municipio</span>
+        <input
+          type="text"
+          name="municipio"
+          value="{{ form.municipio }}"
+          placeholder="Ej. Zapotlanejo"
+        >
+      </label>
+
+      <label class="campo">
+        <span>Estado</span>
+        <input
+          type="text"
+          name="estado_geografico"
+          value="{{ form.estado_geografico }}"
+          placeholder="Ej. Jalisco"
+        >
+      </label>
+
+      <label class="campo">
+        <span>Propietario</span>
+        <input
+          type="text"
+          name="propietario"
+          value="{{ form.propietario }}"
+          placeholder="Nombre completo del dueno o representante"
+        >
+      </label>
+
+      <label class="campo">
+        <span>Asociacion a la que pertenece</span>
+        <select name="asociacion_id">
+          <option value="">-- Sin asociacion --</option>
+          {% for asoc in asociaciones %}
+          <option value="{{ asoc.asociacion_id }}" {% if form.asociacion_id == (asoc.asociacion_id | string) %}selected{% endif %}>
+            {{ asoc.nombre }}
+          </option>
+          {% endfor %}
+        </select>
+      </label>
+
+      <label class="campo">
+        <span>Dias para destete</span>
+        <input
+          type="number"
+          name="dias_destete"
+          value="{{ form.dias_destete }}"
+          min="1"
+          max="365"
+          required
+        >
+      </label>
+
+      <button type="submit" class="btn-primario">
+        {% if rancho %}Guardar cambios{% else %}Registrar mi rancho{% endif %}
+      </button>
+    </form>
+
+    {% elif usuario.rol == 'trabajador' %}
+      {% if rancho %}
+      <dl class="lista-datos">
+        <div class="dato-fila"><dt>Nombre</dt><dd>{{ rancho.nombre }}</dd></div>
+        <div class="dato-fila"><dt>Domicilio</dt><dd>{{ rancho.domicilio or 'No especificado' }}</dd></div>
+        <div class="dato-fila"><dt>Municipio / Estado</dt><dd>{{ rancho.municipio or '-' }}{% if rancho.estado_geografico %}, {{ rancho.estado_geografico }}{% endif %}</dd></div>
+        <div class="dato-fila"><dt>Propietario</dt><dd>{{ rancho.propietario or 'No especificado' }}</dd></div>
+        <div class="dato-fila"><dt>Asociacion</dt><dd>{{ rancho.asociacion.nombre if rancho.asociacion else 'Sin asociacion' }}</dd></div>
+        <div class="dato-fila"><dt>Dias de destete</dt><dd>{{ rancho.dias_destete }} dias</dd></div>
+      </dl>
+      {% else %}
+      <p>Tu cuenta aun no tiene un rancho asignado.</p>
+      {% endif %}
+
+    {% else %}
+      {% if rancho %}
+      <dl class="lista-datos">
+        <div class="dato-fila"><dt>Nombre del rancho</dt><dd>{{ rancho.nombre }}</dd></div>
+        <div class="dato-fila"><dt>Propietario</dt><dd>{{ rancho.propietario or 'No especificado' }}</dd></div>
+        <div class="dato-fila"><dt>Domicilio</dt><dd>{{ rancho.domicilio or 'No especificado' }}</dd></div>
+        <div class="dato-fila"><dt>Ubicacion</dt><dd>{{ rancho.municipio or '-' }}{% if rancho.estado_geografico %}, {{ rancho.estado_geografico }}{% endif %}</dd></div>
+        <div class="dato-fila"><dt>Dias para destete</dt><dd>{{ rancho.dias_destete }} dias</dd></div>
+      </dl>
+
+      {% if resumen %}
+      <div class="seccion-operativa">
+        <h2>Animales ({{ resumen.animales | length }})</h2>
+        {% if resumen.animales %}
+        <ul class="lista-resumen">
+          {% for a in resumen.animales %}
+          <li>
+            <strong>Folio {{ a.folio }}</strong>{% if a.arete %} · Arete {{ a.arete }}{% endif %}
+            <span>{{ a.sexo | capitalize }}{% if a.etapa %} · {{ a.etapa }}{% endif %}</span>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="texto-vacio">No hay animales activos en este rancho.</p>
+        {% endif %}
+
+        <h2>Partos ({{ resumen.partos | length }})</h2>
+        {% if resumen.partos %}
+        <ul class="lista-resumen">
+          {% for p in resumen.partos %}
+          <li>
+            <strong>Madre {{ p.madre_folio }}</strong> · {{ p.fecha_parto }}
+            <span>{{ p.crias_nacidas }} nacidas{% if p.crias_vivas is not none %} ({{ p.crias_vivas }} vivas){% endif %}</span>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="texto-vacio">No hay partos registrados en este rancho.</p>
+        {% endif %}
+
+        <h2>Pesajes ({{ resumen.pesajes | length }})</h2>
+        {% if resumen.pesajes %}
+        <ul class="lista-resumen">
+          {% for w in resumen.pesajes %}
+          <li>
+            <strong>Folio {{ w.animal_folio }}</strong> · {{ w.peso_kg }} kg
+            <span>{{ w.fecha }}{% if w.tipo %} · {{ w.tipo }}{% endif %}</span>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="texto-vacio">No hay pesajes registrados en este rancho.</p>
+        {% endif %}
+      </div>
+      {% endif %}
+
+      {% if ranchos_lista | length > 1 %}
+      <div class="seccion-operativa">
+        <h2>Otros ranchos afiliados ({{ ranchos_lista | length }})</h2>
+        <div class="lista-ranchos">
+          {% for r in ranchos_lista %}
+          <article class="item-rancho">
+            <h3>{{ r.nombre }}</h3>
+            <p><strong>Propietario:</strong> {{ r.propietario or 'No especificado' }}</p>
+            <p><strong>Ubicacion:</strong> {{ r.municipio or '-' }}{% if r.estado_geografico %}, {{ r.estado_geografico }}{% endif %}</p>
+            {% if r.rancho_id != rancho.rancho_id %}
+            <form method="post" action="/ranchos/seleccionar">
+              <input type="hidden" name="rancho_id" value="{{ r.rancho_id }}">
+              <input type="hidden" name="siguiente" value="/ranchos/mi-rancho">
+              <button type="submit" class="btn-secundario">Cambiar a este rancho</button>
+            </form>
+            {% else %}
+            <span class="badge-activo">Rancho activo actual</span>
+            {% endif %}
+          </article>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+
+      {% else %}
+      <p>No hay ranchos registrados en tu asociacion todavia.</p>
+      {% endif %}
+    {% endif %}
+  </section>
+{% endblock %}
