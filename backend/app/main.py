@@ -7,6 +7,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.core.security import SesionRequerida
 from app.routers import animales, auth, equipo, inicio, ranchos, salud
+from app.services import fotos
 
 app = FastAPI(title='OviApp - Corralito')
 app.mount('/static', StaticFiles(directory=str(Path(__file__).parent / 'static')), name='static')
@@ -17,6 +18,12 @@ def manejar_sesion_requerida(request: Request, exc: SesionRequerida):
     """Redirige a /auth/login cuando se intenta entrar a una ruta protegida sin sesion."""
     return RedirectResponse(url='/auth/login', status_code=status.HTTP_303_SEE_OTHER)
 
+
+# Fotos en local (sin S3_BUCKET_FOTOS): se sirven desde backend/media/.
+# En AWS no se monta: las fotos solo se ven con URL firmada de S3.
+if not fotos.usa_s3():
+    fotos.CARPETA_LOCAL.mkdir(parents=True, exist_ok=True)
+    app.mount(fotos.PREFIJO_URL_LOCAL, StaticFiles(directory=str(fotos.CARPETA_LOCAL)), name='media')
 
 # Cada modulo agrega aqui su router: app.include_router(animales.router)
 app.include_router(salud.router)
