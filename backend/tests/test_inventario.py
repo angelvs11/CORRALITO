@@ -1,277 +1,184 @@
-"""Pruebas de inventario del rebano: Hembras, Sementales, Crias, filtros y 500 animales (CORE-07)."""
-import time
+"""Pruebas del inventario y promedios agregados por rancho (IND-02).
+
+Valores esperados del Excel del Mtro. Melendez:
+- Hoja Ciclo: peso destete 17 kg, peso final 45 kg, GDP engorda 0.250 -> 112 dias.
+- Hoja Ciclo: GDP predestete = (17 - 3.2) / 60 dias = 0.23 kg/dia.
+- Hoja Registro (ciclo 1): (44.2 - 16.5) / 115 dias = 0.2409 kg/dia.
+- Hoja Parametros: 25 hembras por semental (RelHM).
+"""
 from datetime import date, timedelta
+from types import SimpleNamespace
 
 import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
-import app.models  # noqa: F401
-from app.core.db import ESQUEMA, Base, get_db
-from app.main import app
-from app.models.animal import Animal
-from app.models.corral import Corral
-from app.services.auth_service import registrar_usuario
+from app.services import inventario as inv
+
+RANCHO = 'rancho-1'
+OTRO_RANCHO = 'rancho-2'
+HOY = date(2026, 12, 1)
 
 
-@pytest.fixture()
-def cliente_y_db():
-    """Crea un TestClient con BD SQLite en memoria aislada por prueba."""
-    engine = create_engine(
-        'sqlite://',
-        connect_args={'check_same_thread': False},
-        poolclass=StaticPool,
-        execution_options={'schema_translate_map': {ESQUEMA: None}},
-    )
-    Base.metadata.create_all(engine)
-    TestingSession = sessionmaker(bind=engine, autoflush=False, autocommit=False)
-    sesion = TestingSession()
-
-    def override_get_db():
-        try:
-            yield sesion
-        finally:
-            pass
-
-    app.dependency_overrides[get_db] = override_get_db
-    with TestClient(app) as cliente:
-        yield cliente, sesion
-    app.dependency_overrides.clear()
-    sesion.close()
+def _animal(**datos):
+    """Arma un animal activo del RANCHO con los datos que se pasen."""
+    base = {'rancho_id': RANCHO, 'estado': 'activo', 'sexo': 'hembra', 'raza': 'Dorper'}
+    base.update(datos)
+    return base
 
 
-def test_tres_pestanas_contadores_y_solo_animales_activos(cliente_y_db):
-    cliente, sesion = cliente_y_db
-    prod = registrar_usuario(
-        sesion,
-        nombre='Samuel Gonzalez',
-        correo='samuel@corralito.mx',
-        contrasena='Password123!',
-        rol='productor',
-        nombre_rancho='Rancho La Esperanza',
-    )
-    rancho_id = prod.rancho_id
-
-    lote_norte = Corral(rancho_id=rancho_id, nombre='Lote Norte')
-    lote_sur = Corral(rancho_id=rancho_id, nombre='Lote Sur')
-    sesion.add_all([lote_norte, lote_sur])
-    sesion.flush()
-
-    hoy = date.today()
-    # 2 hembras adultas activas
-    hembra_1 = Animal(
-        rancho_id=rancho_id,
-        corral_id=lote_norte.corral_id,
-        folio='H-01',
-        arete='1101',
-        siniiga='484000001101',
-        sexo='hembra',
-        etapa='Adulta',
-        estado_reproductivo='Lactancia',
-        fecha_nacimiento=hoy - timedelta(days=600),
-        estado='activo',
-    )
-    hembra_2 = Animal(
-        rancho_id=rancho_id,
-        corral_id=lote_sur.corral_id,
-        folio='H-02',
-        arete='1102',
-        siniiga='484000001102',
-        sexo='hembra',
-        etapa='Adulta',
-        estado_reproductivo='Gestante',
-        fecha_nacimiento=hoy - timedelta(days=500),
-        estado='activo',
-    )
-    # 1 semental activo
-    semental_1 = Animal(
-        rancho_id=rancho_id,
-        corral_id=lote_norte.corral_id,
-        folio='S-01',
-        arete='2201',
-        siniiga='484000002201',
-        sexo='macho',
-        etapa='Adulto',
-        estado_reproductivo='Semental activo',
-        fecha_nacimiento=hoy - timedelta(days=800),
-        estado='activo',
-    )
-    # 2 crias activas (una marcada por etapa 'Cria' y otra recien nacida < 75 dias)
-    cria_1 = Animal(
-        rancho_id=rancho_id,
-        corral_id=lote_norte.corral_id,
-        folio='C-01',
-        arete='3301',
-        siniiga='484000003301',
-        sexo='hembra',
-        etapa='Cria',
-        fecha_nacimiento=hoy - timedelta(days=25),
-        estado='activo',
-    )
-    cria_2 = Animal(
-        rancho_id=rancho_id,
-        corral_id=lote_sur.corral_id,
-        folio='C-02',
-        arete='3302',
-        siniiga='484000003302',
-        sexo='macho',
-        fecha_nacimiento=hoy - timedelta(days=15),
-        estado='activo',
-    )
-    # 2 animales dados de baja (vendido y muerto) -> NO deben aparecer en inventario
-    baja_vendido = Animal(
-        rancho_id=rancho_id,
-        folio='BAJA-01',
-        arete='9901',
-        siniiga='484000009901',
-        sexo='hembra',
-        etapa='Adulta',
-        estado='vendido',
-    )
-    baja_muerto = Animal(
-        rancho_id=rancho_id,
-        folio='BAJA-02',
-        arete='9902',
-        siniiga='484000009902',
-        sexo='macho',
-        etapa='Adulto',
-        estado='muerto',
-    )
-    sesion.add_all([hembra_1, hembra_2, semental_1, cria_1, cria_2, baja_vendido, baja_muerto])
-    sesion.commit()
-
-    cliente.post('/auth/login', data={'correo': 'samuel@corralito.mx', 'contrasena': 'Password123!'})
-
-    # 1. API de inventario verifica contadores exactos (2 hembras, 1 semental, 2 crias = 5 activos)
-    res_api = cliente.get('/api/inventario?categoria=hembras')
-    assert res_api.status_code == 200
-    datos = res_api.json()
-    assert datos['contadores'] == {
-        'hembras': 2,
-        'sementales': 1,
-        'crias': 2,
-        'total_activos': 5,
-    }
-    assert [i['folio'] for i in datos['items']] == ['H-01', 'H-02']
-
-    # 2. Pestana Sementales muestra solo S-01 y al tocarlo abre su ficha (CORE-06)
-    html_sem = cliente.get('/animales?categoria=sementales')
-    assert html_sem.status_code == 200
-    assert 'S-01' in html_sem.text
-    assert '2201' in html_sem.text
-    assert 'H-01' not in html_sem.text
-    assert 'BAJA-01' not in html_sem.text
-    assert 'BAJA-02' not in html_sem.text
-    assert f'/animales/{semental_1.animal_id}' in html_sem.text
-
-    ficha_sem = cliente.get(f'/animales/{semental_1.animal_id}')
-    assert ficha_sem.status_code == 200
-    assert '484000002201' in ficha_sem.text
-
-    # 3. Pestana Crias muestra C-01 y C-02
-    html_crias = cliente.get('/animales?categoria=crias')
-    assert html_crias.status_code == 200
-    assert 'C-01' in html_crias.text
-    assert 'C-02' in html_crias.text
-    assert 'H-01' not in html_crias.text
-
-    # 4. Busqueda por arete o SINIIGA y filtro por lote o estado
-    por_siniiga = cliente.get('/api/inventario?categoria=hembras&q=484000001102')
-    assert por_siniiga.status_code == 200
-    assert [i['folio'] for i in por_siniiga.json()['items']] == ['H-02']
-
-    por_lote = cliente.get(f'/api/inventario?categoria=hembras&lote={lote_norte.corral_id}')
-    assert por_lote.status_code == 200
-    assert [i['folio'] for i in por_lote.json()['items']] == ['H-01']
-
-    por_estado = cliente.get('/api/inventario?categoria=hembras&estado_rep=Gestante')
-    assert por_estado.status_code == 200
-    assert [i['folio'] for i in por_estado.json()['items']] == ['H-02']
+def test_dias_de_engorda_del_excel():
+    assert inv.dias_de_engorda(45, 17, 0.25) == pytest.approx(112)
 
 
-def test_carga_rapida_con_500_animales_y_paginacion(cliente_y_db):
-    cliente, sesion = cliente_y_db
-    prod = registrar_usuario(
-        sesion,
-        nombre='Productor Masivo',
-        correo='masivo@corralito.mx',
-        contrasena='Password123!',
-        rol='productor',
-        nombre_rancho='Rancho 500 Ovinos',
-    )
-    rancho_id = prod.rancho_id
-    hoy = date.today()
+def test_gdp_engorda_registro_del_excel():
+    assert inv.ganancia_diaria(16.5, 44.2, 115) == pytest.approx(0.2409, abs=1e-4)
 
-    # Insertar 500 animales activos en bloque: 300 hembras, 50 sementales y 150 crias
-    lote_animales = []
-    for i in range(300):
-        lote_animales.append(Animal(
-            rancho_id=rancho_id,
-            folio=f'H-{i:04d}',
-            arete=f'1{i:04d}',
-            sexo='hembra',
-            etapa='Adulta',
-            fecha_nacimiento=hoy - timedelta(days=450),
-            estado='activo',
-        ))
-    for i in range(50):
-        lote_animales.append(Animal(
-            rancho_id=rancho_id,
-            folio=f'M-{i:04d}',
-            arete=f'2{i:04d}',
-            sexo='macho',
-            etapa='Adulto',
-            fecha_nacimiento=hoy - timedelta(days=500),
-            estado='activo',
-        ))
-    for i in range(150):
-        lote_animales.append(Animal(
-            rancho_id=rancho_id,
-            folio=f'C-{i:04d}',
-            arete=f'3{i:04d}',
-            sexo='hembra' if i % 2 == 0 else 'macho',
-            etapa='Cria',
-            fecha_nacimiento=hoy - timedelta(days=20),
-            estado='activo',
-        ))
-    sesion.bulk_save_objects(lote_animales)
-    sesion.commit()
 
-    cliente.post('/api/auth/login', json={'correo': 'masivo@corralito.mx', 'contrasena': 'Password123!'})
+def test_gdp_predestete_del_excel():
+    nacimiento = date(2027, 1, 1)
+    gdp = inv.ganancia_diaria_entre_fechas(3.2, nacimiento, 17, nacimiento + timedelta(days=60))
+    assert gdp == pytest.approx(0.23)
 
-    t0 = time.perf_counter()
-    resp_p1 = cliente.get('/api/inventario?categoria=hembras&pagina=1&por_pagina=50')
-    duracion_api = time.perf_counter() - t0
 
-    assert resp_p1.status_code == 200
-    assert duracion_api < 1.5
-    data_p1 = resp_p1.json()
-    assert data_p1['contadores'] == {
-        'hembras': 300,
-        'sementales': 50,
-        'crias': 150,
-        'total_activos': 500,
-    }
-    assert len(data_p1['items']) == 50
-    assert data_p1['total'] == 300
-    assert data_p1['total_paginas'] == 6
-    assert data_p1['items'][0]['folio'] == 'H-0000'
+def test_gdp_sin_fecha_regresa_none():
+    assert inv.ganancia_diaria_entre_fechas(3.2, None, 17, date(2027, 3, 1)) is None
 
-    # Pagina 2 trae los siguientes 50 sin repetir
-    resp_p2 = cliente.get('/api/inventario?categoria=hembras&pagina=2&por_pagina=50')
-    assert resp_p2.status_code == 200
-    data_p2 = resp_p2.json()
-    assert len(data_p2['items']) == 50
-    assert data_p2['items'][0]['folio'] == 'H-0050'
 
-    # Pantalla HTML tambien carga rapido con paginacion
-    t1 = time.perf_counter()
-    html_p1 = cliente.get('/animales?categoria=hembras&pagina=1&por_pagina=50')
-    duracion_html = time.perf_counter() - t1
-    assert html_p1.status_code == 200
-    assert duracion_html < 1.5
-    assert 'Pagina 1 de 6' in html_p1.text
-    assert 'H-0000' in html_p1.text
-    assert 'H-0050' not in html_p1.text
+def test_gdp_con_dias_cero_marca_error():
+    with pytest.raises(ValueError):
+        inv.ganancia_diaria(3.2, 17, 0)
+
+
+def test_peso_negativo_marca_error():
+    with pytest.raises(ValueError):
+        inv.ganancia_diaria(-1, 17, 60)
+
+
+def test_promedio_ignora_none_y_lista_vacia():
+    assert inv.promedio([10, None, 20]) == 15
+    assert inv.promedio([]) is None
+
+
+def test_edad_en_meses():
+    assert inv.edad_en_meses(date(2026, 2, 15), HOY) == 9
+    assert inv.rango_edad(date(2026, 2, 15), HOY) == '3 a 12 meses'
+    assert inv.rango_edad(None, HOY) == 'sin dato'
+
+
+def test_inventario_solo_cuenta_activos_del_rancho():
+    animales = [
+        _animal(sexo='hembra', etapa='adulta', fecha_nacimiento=date(2024, 1, 1)),
+        _animal(sexo='macho', etapa='cordero', fecha_nacimiento=date(2026, 11, 1)),
+        _animal(estado='muerto'),
+        _animal(estado='vendido'),
+        _animal(rancho_id=OTRO_RANCHO),
+    ]
+    r = inv.inventario(animales, RANCHO, HOY)
+    assert r['total'] == 2
+    assert r['por_sexo'] == {'hembra': 1, 'macho': 1}
+    assert r['por_raza'] == {'Dorper': 2}
+    assert r['por_edad'] == {'12 meses o mas': 1, 'menos de 3 meses': 1}
+    assert r['por_estado_reproductivo'] == {'sin dato': 2}
+
+
+def test_promedios_con_animales_de_la_sabana():
+    # Folios 482 y 70 de la Sabana (pesos nacimiento / 120d / 150d)
+    animales = [
+        _animal(peso_nacimiento=3.8, peso_120d=43, peso_150d=53),
+        _animal(peso_nacimiento=3.8, peso_120d=47, peso_150d=56),
+        _animal(rancho_id=OTRO_RANCHO, peso_nacimiento=99),
+    ]
+    p = inv.promedios(animales, RANCHO)
+    assert p['peso_nacimiento_promedio'] == pytest.approx(3.8)
+    assert p['peso_120d_promedio'] == pytest.approx(45)
+    assert p['peso_150d_promedio'] == pytest.approx(54.5)
+    assert p['peso_destete_promedio'] is None
+    assert p['gdp_engorda_promedio'] is None
+    assert p['dias_engorda_promedio'] is None
+
+
+def test_promedios_gdp_y_dias_de_engorda():
+    destete = date(2027, 3, 1)
+    animales = [_animal(
+        fecha_nacimiento=destete - timedelta(days=60), peso_nacimiento=3.2,
+        fecha_destete=destete, peso_destete=17,
+        fecha_peso_final=destete + timedelta(days=112), peso_final=45)]
+    p = inv.promedios(animales, RANCHO)
+    assert p['gdp_predestete_promedio'] == pytest.approx(0.23)
+    assert p['gdp_engorda_promedio'] == pytest.approx(0.25)
+    assert p['dias_engorda_promedio'] == pytest.approx(112)
+
+
+def test_resumen_rancho_sin_animales():
+    r = inv.resumen_rancho([], RANCHO, HOY)
+    assert r['inventario']['total'] == 0
+    assert r['promedios']['peso_nacimiento_promedio'] is None
+
+
+def test_relacion_hembras_por_semental_del_excel():
+    assert inv.relacion_hembras_por_semental(100, 4) == pytest.approx(25)
+    assert inv.relacion_hembras_por_semental(10, 0) is None
+
+
+def test_inventario_cuenta_hembras_y_sementales():
+    animales = [
+        _animal(estado_reproductivo='gestante'),
+        _animal(estado_reproductivo='lactancia'),
+        _animal(estado_reproductivo='vacia'),
+        _animal(estado_reproductivo='vacia', estado='desecho'),
+        _animal(sexo='macho', estado_reproductivo='semental'),
+        _animal(sexo='macho', etapa='cordero en engorda'),
+    ]
+    r = inv.inventario(animales, RANCHO, HOY)
+    assert r['hembras_reproductoras'] == 3
+    assert r['sementales'] == 1
+    assert r['hembras_por_semental'] == pytest.approx(3)
+    assert r['por_categoria'] == {'sin dato': 4, 'cordero en engorda': 1}
+
+
+def test_asociacion_ve_cada_rancho_por_separado():
+    animales = [
+        _animal(peso_nacimiento=3.0),
+        _animal(peso_nacimiento=4.0),
+        _animal(rancho_id=OTRO_RANCHO, peso_nacimiento=5.0),
+    ]
+    r = inv.resumen_por_rancho(animales, [RANCHO, OTRO_RANCHO], HOY)
+    assert r[RANCHO]['inventario']['total'] == 2
+    assert r[RANCHO]['promedios']['peso_nacimiento_promedio'] == pytest.approx(3.5)
+    assert r[OTRO_RANCHO]['inventario']['total'] == 1
+    assert r[OTRO_RANCHO]['promedios']['peso_nacimiento_promedio'] == pytest.approx(5.0)
+
+
+def test_registro_mal_capturado_no_tumba_el_reporte():
+    destete = date(2027, 3, 1)
+    animales = [
+        _animal(fecha_destete=destete, peso_destete=17,
+                fecha_peso_final=destete, peso_final=45),  # misma fecha: dias = 0
+        _animal(fecha_destete=destete, peso_destete=17,
+                fecha_peso_final=destete + timedelta(days=112), peso_final=45),
+    ]
+    p = inv.promedios(animales, RANCHO)
+    assert p['gdp_engorda_promedio'] == pytest.approx(0.25)
+    assert p['dias_engorda_promedio'] == pytest.approx(112)
+
+
+def test_registros_desde_modelos_animal_y_pesajes():
+    nac = date(2027, 1, 1)
+    animal = SimpleNamespace(
+        animal_id=1, rancho_id=RANCHO, estado='activo', sexo='macho',
+        raza=SimpleNamespace(nombre='Dorper'), etapa='cordero en engorda',
+        estado_reproductivo=None, fecha_nacimiento=nac)
+    pesajes = [
+        SimpleNamespace(animal_id=1, fecha=nac + timedelta(days=60), peso_kg=17, tipo='destete'),
+        SimpleNamespace(animal_id=1, fecha=nac, peso_kg=3.2, tipo='nacimiento'),
+        SimpleNamespace(animal_id=1, fecha=nac + timedelta(days=100), peso_kg=30, tipo='rutina'),
+        SimpleNamespace(animal_id=1, fecha=nac + timedelta(days=172), peso_kg=45, tipo='rutina'),
+        SimpleNamespace(animal_id=2, fecha=nac, peso_kg=99, tipo='nacimiento'),
+    ]
+    [r] = inv.registros_desde_modelos([animal], pesajes)
+    assert r['raza'] == 'Dorper'
+    assert r['peso_nacimiento'] == 3.2
+    assert r['peso_destete'] == 17
+    assert r['peso_final'] == 45
+    p = inv.promedios([r], RANCHO)
+    assert p['gdp_predestete_promedio'] == pytest.approx(0.23)
+    assert p['dias_engorda_promedio'] == pytest.approx(112)

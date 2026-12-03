@@ -42,9 +42,27 @@ Infraestructura en AWS (plan gratuito). Responsables: Angel Valencia e Ioannis K
 
 La base no tiene IP publica: solo se conecta desde dentro de la VPC (el backend en EC2/Lambda). Para desarrollo local cada quien usa PostgreSQL en su maquina (ver `.env.example`). Si hace falta conectarse a la de AWS para pruebas, se pide a Angel o Giannis.
 
+## Fotos en S3 (AWS-04)
+
+| Dato | Valor |
+|---|---|
+| Bucket | `corralitos-fotos-uag` (us-east-1) |
+| Acceso publico | Bloqueado por completo; las fotos se ven solo con URL firmada de 1 hora |
+| Cifrado | SSE-S3 (por defecto) |
+| Claves | `ranchos/<rancho_id>/<categoria>/<uuid>.<ext>` |
+| Permisos | Politica `CORRALITOS-S3-Fotos` (PutObject, GetObject, DeleteObject solo en `ranchos/*`) adjunta al rol `oviapp-ec2-ssm-role` de la EC2 |
+
+El backend no usa llaves de AWS: boto3 toma los permisos del rol de la EC2. Para activarlo en el servidor agrega a `/etc/oviapp.env`:
+
+```
+S3_BUCKET_FOTOS=corralitos-fotos-uag
+AWS_REGION=us-east-1
+```
+
+y vuelve a desplegar. En local deja `S3_BUCKET_FOTOS` vacio: las fotos se guardan en `backend/media/`.
+
 ## Pendiente
 
-- S3: fotos (nacimientos, ejemplares, campeonatos)
 - EC2 o Lambda + API Gateway: backend
 - GitHub Actions: despliegue (ver `.github/workflows/`)
 
