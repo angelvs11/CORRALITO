@@ -57,7 +57,10 @@
     <a href="/ranchos/mi-rancho" class="{% if seccion_activa == 'mi_rancho' %}activo{% endif %}">
       {% if usuario.rol in ('asociacion', 'tecnico') %}Rancho activo{% else %}Mi rancho{% endif %}
     </a>
-    <a href="#">Inventario</a>
+    {% if usuario.rol == 'productor' %}
+    <a href="/equipo/mi-equipo" class="{% if seccion_activa == 'mi_equipo' %}activo{% endif %}">Mi equipo</a>
+    {% endif %}
+    <a href="/animales" class="{% if seccion_activa == 'inventario' %}activo{% endif %}">Inventario</a>
     <a href="#">Nacimientos</a>
     <a href="#">Pesajes</a>
     <a href="#">Reportes</a>

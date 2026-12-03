@@ -292,3 +292,261 @@ main { padding: 16px 16px 32px; max-width: 540px; margin: 0 auto; }
     min-width: 380px;
   }
 }
+
+/* Mi equipo y permisos de cuentas rama (CORE-05) */
+.acciones-inicio {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.grupo-permisos {
+  border: 1px solid #cbd2d9;
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: #f9fafb;
+}
+.grupo-permisos legend {
+  font-weight: bold;
+  font-size: 16px;
+  color: #1f2933;
+  padding: 0 6px;
+}
+.check-permiso {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  font-size: 16px;
+  color: #1f2933;
+  cursor: pointer;
+}
+.check-permiso input[type="checkbox"] {
+  width: 24px;
+  height: 24px;
+  accent-color: #2f6b3a;
+  flex-shrink: 0;
+}
+
+.cabecera-trabajador {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.cabecera-trabajador h3 {
+  margin: 0 0 2px;
+  font-size: 19px;
+  color: #1f2933;
+}
+.cabecera-trabajador p {
+  margin: 0;
+  font-size: 14px;
+  color: #52606d;
+}
+
+.item-inactivo {
+  opacity: 0.78;
+  background: #f3f4f6;
+}
+.badge-inactivo {
+  display: inline-block;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #fee2e2;
+  color: #991b1b;
+  font-size: 14px;
+  font-weight: bold;
+}
+
+.form-estado-trabajador {
+  margin-top: 10px;
+}
+.btn-peligro {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 52px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  font-size: 17px;
+  font-weight: bold;
+  background: #fff;
+  color: #b91c1c;
+  border: 2px solid #dc2626;
+  cursor: pointer;
+}
+
+/* Ficha individual del animal y tarjetas hembra/macho (CORE-06) */
+.campo textarea {
+  width: 100%;
+  padding: 12px 14px;
+  font-size: 17px;
+  font-family: inherit;
+  border: 2px solid #cbd2d9;
+  border-radius: 12px;
+  background: #fff;
+  color: #1f2933;
+}
+.campo textarea:focus {
+  outline: none;
+  border-color: #2f6b3a;
+}
+
+.cabecera-seccion {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.filtros-sexo {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.chip-filtro {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 2px solid #2f6b3a;
+  background: #fff;
+  color: #2f6b3a;
+  text-decoration: none;
+  font-size: 16px;
+  font-weight: bold;
+}
+.chip-filtro.activo {
+  background: #2f6b3a;
+  color: #fff;
+}
+
+.lista-animales-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.tarjeta-animal {
+  display: block;
+  text-decoration: none;
+  border-radius: 16px;
+  padding: 16px;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+  border-left: 8px solid #2f6b3a;
+}
+.tarjeta-hembra {
+  background: #fdf2f8;
+  border-left-color: #ec4899;
+}
+.tarjeta-macho {
+  background: #eff6ff;
+  border-left-color: #3b82f6;
+}
+.tarjeta-animal-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.tarjeta-animal-top strong {
+  font-size: 21px;
+  color: #1f2933;
+}
+.tarjeta-animal-meta {
+  margin: 0;
+  font-size: 16px;
+  color: #374151;
+}
+.tarjeta-animal-siniiga {
+  margin: 6px 0 0;
+  font-size: 14px;
+  font-weight: bold;
+  color: #4b5563;
+}
+
+.badge-sexo {
+  display: inline-block;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: bold;
+  letter-spacing: 0.02em;
+}
+.badge-hembra {
+  background: #f9a8d4;
+  color: #831843;
+}
+.badge-macho {
+  background: #93c5fd;
+  color: #1e3a8a;
+}
+
+.ficha-contenedor {
+  margin-top: 8px;
+}
+.ficha-encabezado {
+  border-radius: 16px;
+  padding: 18px;
+  margin-bottom: 12px;
+  border: 2px solid transparent;
+}
+.encabezado-hembra {
+  background: #fdf2f8;
+  border-color: #f472b6;
+}
+.encabezado-macho {
+  background: #eff6ff;
+  border-color: #60a5fa;
+}
+.ficha-encabezado-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.ficha-etiqueta-acta {
+  display: block;
+  font-size: 13px;
+  font-weight: bold;
+  text-transform: uppercase;
+  color: #4b5563;
+  margin-bottom: 2px;
+}
+.ficha-encabezado h1 {
+  margin: 0;
+  font-size: 28px;
+  color: #1f2933;
+}
+.ficha-foto-caja {
+  margin-top: 14px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid #d1d5db;
+}
+.ficha-foto-img {
+  display: block;
+  width: 100%;
+  max-height: 280px;
+  object-fit: cover;
+}
+.ficha-foto-placeholder {
+  padding: 28px 16px;
+  text-align: center;
+  color: #6b7280;
+  font-size: 15px;
+  font-weight: 600;
+}

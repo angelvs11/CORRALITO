@@ -6,8 +6,7 @@ from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.core.security import SesionRequerida
-from app.routers import auth, inicio, ranchos, salud
-from app.routers import inicio, salud
+from app.routers import animales, auth, equipo, inicio, ranchos, salud
 from app.services import fotos
 
 app = FastAPI(title='OviApp - Corralito')
@@ -19,6 +18,7 @@ def manejar_sesion_requerida(request: Request, exc: SesionRequerida):
     """Redirige a /auth/login cuando se intenta entrar a una ruta protegida sin sesion."""
     return RedirectResponse(url='/auth/login', status_code=status.HTTP_303_SEE_OTHER)
 
+
 # Fotos en local (sin S3_BUCKET_FOTOS): se sirven desde backend/media/.
 # En AWS no se monta: las fotos solo se ven con URL firmada de S3.
 if not fotos.usa_s3():
@@ -29,4 +29,6 @@ if not fotos.usa_s3():
 app.include_router(salud.router)
 app.include_router(auth.router)
 app.include_router(ranchos.router)
+app.include_router(equipo.router)
+app.include_router(animales.router)
 app.include_router(inicio.router)
