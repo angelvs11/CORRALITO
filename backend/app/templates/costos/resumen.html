@@ -1,0 +1,139 @@
+{% extends 'base.html' %}
+{% block titulo %}Corralito - Costos y utilidad{% endblock %}
+{% macro dinero(valor) %}{% if valor is none %}Sin datos{% else %}${{ '{:,.2f}'.format(valor) }}{% endif %}{% endmacro %}
+{% macro kilos(valor) %}{% if valor is none %}Sin datos{% else %}{{ '{:,.0f}'.format(valor) }} kg{% endif %}{% endmacro %}
+{% block contenido %}
+  <section class="formulario-card">
+    <h1>Costos y utilidad</h1>
+    <p class="subtitulo">{{ rancho_activo.nombre }} · Del {{ r.desde.isoformat() }} al {{ r.hasta.isoformat() }} ({{ r.dias_periodo }} dias)</p>
+
+    {% if error %}
+    <div class="alerta-error" role="alert">{{ error }}</div>
+    {% endif %}
+
+    {% if r.aviso %}
+    <div class="alerta-mortalidad" role="alert" data-aviso="solo-alimentacion">
+      <strong>Aviso:</strong> {{ r.aviso }}
+    </div>
+    {% endif %}
+
+    <div class="grid-metricas">
+      <div class="metrica-caja" data-costos="ingresos">
+        <strong>{{ dinero(r.ingresos) }}</strong>
+        <span>Ingresos por ventas</span>
+      </div>
+      <div class="metrica-caja" data-costos="alimentacion">
+        <strong>{{ dinero(r.costo_alimentacion) }}</strong>
+        <span>Costo de alimentacion</span>
+      </div>
+      {% if r.otros_costos %}
+      <div class="metrica-caja" data-costos="otros">
+        <strong>{{ dinero(r.otros_costos) }}</strong>
+        <span>Otros costos</span>
+      </div>
+      {% endif %}
+      <div class="metrica-caja" data-costos="utilidad">
+        <strong>{{ dinero(r.utilidad) }}</strong>
+        <span>Utilidad{% if r.solo_alimentacion %} (sobre alimento){% endif %}</span>
+      </div>
+    </div>
+    <p class="texto-vacio">
+      Utilidad = ingresos - costos. El costo de alimentacion del periodo sale del ciclo
+      productivo de {{ r.vientres }} vientres ({{ r.intervalo_dias | round | int }} dias de empadre a empadre),
+      prorrateado a {{ r.dias_periodo }} dias.
+    </p>
+  </section>
+
+  <section class="formulario-card">
+    <h2>Periodo y datos</h2>
+    <form method="get" action="/costos" class="formulario-columna">
+      <label class="campo">
+        <span>Desde</span>
+        <input type="date" name="desde" value="{{ r.desde.isoformat() }}">
+      </label>
+      <label class="campo">
+        <span>Hasta</span>
+        <input type="date" name="hasta" value="{{ r.hasta.isoformat() }}">
+      </label>
+      <label class="campo">
+        <span>Vientres (hembras en edad reproductiva)</span>
+        <input type="text" inputmode="numeric" name="vientres" value="{{ r.vientres }}">
+      </label>
+      <label class="campo">
+        <span>Otros costos del periodo (medicinas, mano de obra, transporte) (Opcional)</span>
+        <input type="text" inputmode="decimal" name="otros_costos" value="{{ otros_costos_form }}" placeholder="Ej. 5000">
+      </label>
+      {% for c in r.precios_por_categoria %}
+      <label class="campo">
+        <span>Formula para {{ c.nombre | lower }}</span>
+        <select name="formula_{{ c.clave }}">
+          <option value="">Precio de referencia del Excel</option>
+          {% for f in formulas %}
+          <option value="{{ f.formula_id }}" {% if formulas_elegidas.get(c.clave) == f.formula_id | string %}selected{% endif %}>
+            {{ f.nombre }}{% if f.precio_kg is not none %} · ${{ '%.2f' | format(f.precio_kg) }}/kg{% else %} · falta precio{% endif %}
+          </option>
+          {% endfor %}
+        </select>
+      </label>
+      {% endfor %}
+      <button type="submit" class="btn-primario">Calcular</button>
+    </form>
+  </section>
+
+  <section class="formulario-card">
+    <h2>Costo de alimentacion por etapa (un ciclo)</h2>
+    <p class="texto-vacio">Costo = animales x dias x (kg de materia seca por dia / % MS de la dieta) x precio por kg.</p>
+    <div class="lista-animales-cards">
+      {% for e in r.etapas %}
+      <div class="tarjeta-animal" data-etapa="{{ e.clave }}">
+        <div class="tarjeta-animal-top">
+          <strong>{{ e.etapa }}</strong>
+          <span>{{ dinero(e.costo) }}</span>
+        </div>
+        <p class="tarjeta-animal-meta">
+          {{ '%.1f' | format(e.animales) }} animales · {{ e.dias | round | int }} dias · {{ e.kg_ms_dia }} kg MS/dia
+        </p>
+        <p class="tarjeta-animal-siniiga">
+          {{ kilos(e.kg_ms) }} MS · {{ kilos(e.kg_tco) }} tal como se ofrece{% if e.precio_kg is not none %} · ${{ '%.2f' | format(e.precio_kg) }}/kg{% endif %}
+        </p>
+      </div>
+      {% endfor %}
+    </div>
+    <dl class="lista-datos">
+      <div class="dato-fila"><dt>Total del ciclo (MS)</dt><dd>{{ kilos(r.total_ciclo.kg_ms) }}</dd></div>
+      <div class="dato-fila"><dt>Total tal como se ofrece</dt><dd>{{ kilos(r.total_ciclo.kg_tco) }}</dd></div>
+      <div class="dato-fila" data-costos="total-ciclo"><dt>Costo total del ciclo</dt><dd>{{ dinero(r.total_ciclo.costo) }}</dd></div>
+    </dl>
+  </section>
+
+  <section class="formulario-card">
+    <h2>Ventas registradas</h2>
+    {% if r.ventas %}
+    <ul class="lista-resumen">
+      {% for v in r.ventas %}
+      <li data-venta="{{ v.folio }}">
+        <strong>Folio {{ v.folio }} · {{ dinero(v.ingreso) }}</strong>
+        <span>
+          {{ v.fecha.isoformat() }}{% if v.kg is not none %} · {{ v.kg }} kg{% endif %}{% if v.precio_pie_kg is not none %} · ${{ '%.2f' | format(v.precio_pie_kg) }}/kg en pie{% endif %}{% if v.estimado %} · estimado con precio de referencia{% endif %}{% if v.comprador %} · {{ v.comprador }}{% endif %}
+        </span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% if r.ventas_sin_datos %}
+    <p class="texto-vacio">{{ r.ventas_sin_datos }} venta(s) sin precio ni peso: no se suman a los ingresos.</p>
+    {% endif %}
+    {% else %}
+    <p class="texto-vacio">No hay ventas registradas en este periodo. Registralas en Bajas como "Venta".</p>
+    {% endif %}
+  </section>
+
+  <section class="formulario-card">
+    <h2>Proyeccion del ciclo (Excel)</h2>
+    <dl class="lista-datos">
+      <div class="dato-fila"><dt>Venta de corderos ({{ kilos(r.proyectado.kg_corderos) }})</dt><dd>{{ dinero(r.proyectado.ingreso_corderos) }}</dd></div>
+      <div class="dato-fila"><dt>Ovejas de desecho ({{ kilos(r.proyectado.kg_desecho) }})</dt><dd>{{ dinero(r.proyectado.ingreso_desecho) }}</dd></div>
+      <div class="dato-fila"><dt>Margen sobre costo de alimento</dt><dd>{{ dinero(r.proyectado.margen) }}</dd></div>
+    </dl>
+    <p class="texto-vacio" data-pregunta="asesores">{{ r.pregunta_asesores }}</p>
+  </section>
+{% endblock %}

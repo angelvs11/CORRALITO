@@ -550,3 +550,71 @@ main { padding: 16px 16px 32px; max-width: 540px; margin: 0 auto; }
   font-size: 15px;
   font-weight: 600;
 }
+
+/* Bajas y alerta de mortalidad (IND-03) */
+.filtros-bajas {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+.tarjeta-baja {
+  border-left: 6px solid #9aa5b1;
+  opacity: 0.95;
+}
+.alerta-mortalidad {
+  font-size: 17px;
+}
+a.btn-peligro {
+  text-decoration: none;
+}
+
+/* Panel de reportes de inicio (IND-06): una columna, tarjetas grandes y tocables.
+   El estado siempre lleva texto (Al dia / Atencion / Sin datos / Proximamente), no solo color. */
+.panel-reportes { margin-top: 18px; }
+.panel-titulo { margin: 0 0 4px; font-size: 22px; color: #1f2933; }
+.panel-lista { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+.panel-tarjeta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 96px;
+  padding: 16px;
+  background: #fff;
+  border: 2px solid #cbd2d9;
+  border-left: 8px solid #2f6b3a;
+  border-radius: 16px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+  color: #1f2933;
+  text-decoration: none;
+  margin: 0;
+}
+a.panel-tarjeta:active, a.panel-tarjeta:focus { outline: 3px solid #2f6b3a; outline-offset: 2px; }
+.panel-tarjeta > strong { font-size: 30px; line-height: 1.1; color: #2f6b3a; overflow-wrap: anywhere; }
+.panel-tarjeta-titulo { font-size: 19px; font-weight: bold; }
+.panel-tarjeta-detalle { font-size: 15px; color: #52606d; }
+.panel-lineas { display: flex; flex-direction: column; gap: 2px; font-size: 16px; color: #374151; }
+.panel-etiquetas { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0; }
+.panel-pie { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
+.panel-ver { font-size: 15px; font-weight: bold; color: #2f6b3a; }
+.panel-estado { padding: 4px 10px; border-radius: 999px; font-size: 14px; font-weight: bold; }
+.estado-ok { background: #dcfce7; color: #14532d; }
+.estado-alerta { background: #fee2e2; color: #7f1d1d; }
+.estado-vacio { background: #e5e7eb; color: #374151; }
+.estado-pronto { background: #fef3c7; color: #78350f; }
+.panel-alerta { border-left-color: #b91c1c; }
+.panel-alerta > strong { color: #b91c1c; }
+.panel-sin_datos, .panel-proximamente { border-left-color: #9aa5b1; }
+.panel-sin_datos > strong, .panel-proximamente > strong { font-size: 22px; color: #52606d; }
+.panel-proximamente { background: #fafaf9; }
+.panel-rancho { border-left-color: #1d4ed8; }
+.panel-rancho-activo { border-color: #2f6b3a; background: #f0fdf4; }
+.panel-rancho .btn-secundario { margin-top: 8px; min-height: 48px; font-size: 16px; }
+.registros-rancho summary { font-size: 17px; font-weight: bold; cursor: pointer; min-height: 44px; }
+/* Inicio: el panel va primero y el menu despues (solo en esta pantalla) */
+.pagina-inicio { display: flex; flex-direction: column; min-height: 100vh; }
+.pagina-inicio > header { order: 0; }
+.pagina-inicio > .barra-selector-rancho { order: 1; }
+.pagina-inicio > main { order: 2; width: 100%; padding-bottom: 8px; }
+.pagina-inicio > nav { order: 3; width: 100%; max-width: 540px; margin: 0 auto; padding-bottom: 32px; }
+/* Selector de rancho (CORE-04): que el boton Cambiar no se salga en celular */
+.selector-rancho-controles select { min-width: 0; }

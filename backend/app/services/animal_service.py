@@ -223,9 +223,16 @@ def listar_animales_rancho(
     rancho_id: uuid.UUID,
     sexo: str | None = None,
     busqueda: str | None = None,
+    incluir_bajas: bool = False,
 ) -> list[Animal]:
-    """Lista los animales del rancho activo con filtros opcionales por sexo o folio/arete/SINIIGA."""
+    """Lista los animales del rancho activo con filtros opcionales por sexo o folio/arete/SINIIGA.
+
+    Por defecto solo regresa el inventario activo: los dados de baja (IND-03) no se borran,
+    pero no aparecen aqui salvo que se pida ``incluir_bajas``.
+    """
     consulta = db.query(Animal).filter(Animal.rancho_id == rancho_id)
+    if not incluir_bajas:
+        consulta = consulta.filter(Animal.estado == 'activo')
     sexo_limpio = (sexo or '').strip().lower()
     if sexo_limpio in SEXOS:
         consulta = consulta.filter(Animal.sexo == sexo_limpio)
