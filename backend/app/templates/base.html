@@ -3,19 +3,67 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block titulo %}OviApp{% endblock %}</title>
+  <title>{% block titulo %}OviApp · Corralito{% endblock %}</title>
   <link rel="stylesheet" href="/static/css/estilos.css">
 </head>
 <body>
-  <header>OviApp</header>
+  <header>
+    <div class="encabezado-marca">
+      <span>Corralito</span>
+      <small>OviApp · Gestion ovina</small>
+    </div>
+    {% if usuario %}
+    <div class="barra-usuario">
+      <span class="badge-rol">{{ usuario.rol }}</span>
+      <form method="post" action="/auth/logout" class="form-salir">
+        <button type="submit" class="btn-salir">Salir</button>
+      </form>
+    </div>
+    {% endif %}
+  </header>
+
+  {% if usuario %}
+  {% set _ranchos_menu = ranchos_disponibles if ranchos_disponibles is defined else (request.state.ranchos_disponibles if request is defined and request.state is defined and request.state.ranchos_disponibles is defined else []) %}
+  {% set _rancho_activo = rancho_activo if rancho_activo is defined else (request.state.rancho_activo if request is defined and request.state is defined and request.state.rancho_activo is defined else None) %}
+
+  {% if usuario.rol in ('asociacion', 'tecnico') %}
+  <section class="barra-selector-rancho" aria-label="Selector de rancho activo">
+    <form method="post" action="/ranchos/seleccionar" class="selector-rancho-form">
+      <input type="hidden" name="siguiente" value="{{ request.url.path if request is defined else '/' }}">
+      <label for="select-rancho-activo" class="selector-rancho-label">Rancho activo:</label>
+      <div class="selector-rancho-controles">
+        <select id="select-rancho-activo" name="rancho_id" onchange="this.form.submit()">
+          {% if _ranchos_menu %}
+            {% for r in _ranchos_menu %}
+            <option value="{{ r.rancho_id }}" {% if _rancho_activo and r.rancho_id == _rancho_activo.rancho_id %}selected{% endif %}>
+              {{ r.nombre }}{% if r.municipio %} ({{ r.municipio }}){% endif %}
+            </option>
+            {% endfor %}
+          {% else %}
+            <option value="">Sin ranchos afiliados en tu asociacion</option>
+          {% endif %}
+        </select>
+        {% if _ranchos_menu %}
+        <button type="submit" class="btn-cambiar-rancho">Cambiar</button>
+        {% endif %}
+      </div>
+    </form>
+  </section>
+  {% endif %}
+
   <nav>
     <!-- Cada modulo cambia su "#" por su ruta cuando exista -->
-    <a href="/" class="activo">Inicio</a>
+    <a href="/" class="{% if seccion_activa == 'inicio' %}activo{% endif %}">Inicio</a>
+    <a href="/ranchos/mi-rancho" class="{% if seccion_activa == 'mi_rancho' %}activo{% endif %}">
+      {% if usuario.rol in ('asociacion', 'tecnico') %}Rancho activo{% else %}Mi rancho{% endif %}
+    </a>
     <a href="#">Inventario</a>
     <a href="#">Nacimientos</a>
     <a href="#">Pesajes</a>
     <a href="#">Reportes</a>
   </nav>
+  {% endif %}
+
   <main>
     {% block contenido %}{% endblock %}
   </main>

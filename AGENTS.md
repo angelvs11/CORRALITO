@@ -15,7 +15,7 @@ Tareas y responsables: https://trello.com/b/Txx6Jo8T/agrotech-oviapp
 - Pantallas: plantillas Jinja2 que genera el mismo backend, mobile-first (botones grandes, una columna). Sin frameworks de frontend.
 - Contrasenas con bcrypt (passlib); sesion con cookie firmada
 - Excel: openpyxl
-- Pruebas: pytest + TestClient de FastAPI
+- Pruebas: pytest + TestClient de FastAPI (los tests de modelos corren en SQLite con `schema_translate_map`; ver `tests/test_modelos.py`)
 - Fotos: Amazon S3 (en local se guardan en una carpeta)
 
 ## Estructura de carpetas
@@ -25,7 +25,7 @@ backend/
   app/
     main.py              # crea la app y registra los routers
     core/                # config.py (lee .env), db.py (sesion SQLAlchemy), security.py
-    models/              # un archivo por entidad: rancho.py, usuario.py, animal.py, nacimiento.py, pesaje.py ...
+    models/              # un archivo por entidad: rancho.py, usuario.py, animal.py, nacimiento.py, pesaje.py, raza.py ...
     schemas/             # modelos Pydantic de entrada/salida
     routers/             # un archivo por modulo: auth, ranchos, animales, nacimientos, pesajes, alimentacion, sanidad, indicadores, sabana
     services/            # logica de negocio (calculos, reglas, validaciones)
@@ -39,7 +39,12 @@ backend/
 ## Convenciones
 
 - Tablas y columnas en espanol, snake_case, sin acentos ni enie: `animales`, `fecha_nacimiento`, `anio`. Clases en PascalCase singular: `Animal`, `Nacimiento`.
-- Llave primaria: `id` entero autoincremental. Folio, arete, SINIIGA y folio de registro son campos de negocio, nunca llaves.
+- Llave primaria: UUID llamada `<tabla en singular>_id` (`animal_id`, `rancho_id`, `nacimiento_id`); se genera en el cliente (`uuid.uuid4()`) para que no choque al sincronizar sin internet. La llave foranea lleva el mismo nombre que la llave a la que apunta (`animales.rancho_id` -> `ranchos.rancho_id`). Folio, arete, SINIIGA y folio de registro son campos de negocio, nunca llaves.
+- Todas las tablas viven en el esquema `agrotech` de PostgreSQL (ya lo hace `Base` en `core/db.py`; no escribir `schema=` en cada modelo).
+- Catalogos: los valores repetibles (razas, tipos de evento sanitario, motivos de baja) son tablas con su FK, no texto libre. Los UUID de sus valores iniciales son deterministas (uuid5) y se siembran en la migracion.
+- Reglas de negocio simples van como `CheckConstraint` con nombre `ck_<tabla>_<regla>` (peso > 0, porcentajes 0-100, crias nacidas 1-5, crias vivas <= nacidas, un animal no es su propia madre/padre, destete despues del parto), ademas de validarse en `services/`.
+- Tipos: fechas `Date`; marcas de tiempo `DateTime(timezone=True)` (timestamptz); pesos, dinero y porcentajes `Numeric(p, s)`, nunca `Float`.
+- El modelo vive tambien en `bd/modelo.dbml` (dbdiagram.io) y `bd/modelo.png`; si cambias `models/`, actualiza ambos.
 - Toda tabla de datos del rancho lleva `rancho_id`. Toda consulta filtra por el rancho del usuario en sesion; solo los roles `asociacion` y `tecnico` ven varios ranchos.
 - Nunca borrar animales: usar `estado` (activo, vendido, muerto, desecho) + `fecha_baja` + `motivo_baja`.
 - Sexo, etapa de vida y estado reproductivo son columnas separadas, no un solo campo.
