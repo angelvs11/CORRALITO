@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+{% block titulo %}Destetes - {{ rancho.nombre }}  {% include 'compartido/ir_a_resultado.html' %}
+{% endblock %}
+{% block contenido %}
+  <h1>Destetes</h1>
+  <p class="subtitulo">{{ rancho.nombre }} · se destetan a los {{ rancho.dias_destete }} días</p>
+  {% include 'compartido/selector_rancho.html' %}
+  {% if error %}<div class="alerta-error" id="resultado">{{ error }}</div>{% endif %}
+  {% if confirmado %}
+  <div class="alerta-ok" id="resultado">
+    Destete de la madre <b>{{ confirmado.madre_folio }}</b> confirmado el {{ confirmado.fecha_destete.isoformat() }}.
+    {% if confirmado.madre_cambio_estado %}
+      <br>Estado: {{ (confirmado.estado_reproductivo_anterior or 'sin estado') | capitalize }} &rarr; <b>{{ confirmado.estado_reproductivo_nuevo | capitalize }}</b>.
+    {% endif %}
+    {% if confirmado.dieta_nueva %}
+      <br>Dieta: {{ confirmado.dieta_anterior or '—' }} &rarr; <b>{{ confirmado.dieta_nueva }}</b>.
+    {% endif %}
+  </div>
+  {% endif %}
+
+  {% if not alertas %}
+    <div class="tarjeta"><p>No hay destetes pendientes en los próximos 7 días.</p></div>
+  {% endif %}
+
+  {% for a in alertas %}
+  <div class="tarjeta {% if a.estado_alerta != 'proximo' %}tarjeta-alerta{% endif %}">
+    <div class="tarjeta-fila">
+      <strong>Madre {{ a.madre_folio }}{% if a.madre_arete %} · arete {{ a.madre_arete }}{% endif %}</strong>
+      {% if a.estado_alerta == 'vencido' %}<span class="etiqueta etiqueta-alerta">Atrasado {{ -a.dias_restantes }} d</span>
+      {% elif a.estado_alerta == 'hoy' %}<span class="etiqueta etiqueta-alerta">Hoy</span>
+      {% else %}<span class="etiqueta">En {{ a.dias_restantes }} d</span>{% endif %}
+    </div>
+    <p class="datos">Parto {{ a.fecha_parto.isoformat() }} · {{ a.crias_vivas }} cría(s) · {{ a.dias_de_edad }} días de edad<br>
+      Destete programado: <b>{{ a.fecha_destete_programada.isoformat() }}</b></p>
+    {% if puede_confirmar %}
+    <form method="post" action="/destetes/{{ a.nacimiento_id }}/confirmar" class="fila-precio">
+      <label class="campo">Fecha del destete
+        <input type="date" name="fecha" value="{{ (a.fecha_destete_programada if a.fecha_destete_programada <= hoy else hoy).isoformat() }}" max="{{ hoy.isoformat() }}">
+      </label>
+      <button type="submit" class="btn-primario">Confirmar destete</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endfor %}
+  {% include 'compartido/ir_a_resultado.html' %}
+{% endblock %}

@@ -81,3 +81,23 @@ url = fotos.url_foto(nacimiento.foto_clave)   # <img src="{{ url }}">
 - **Una prueba:** `tests/test_<modulo>.py`.
 
 Los cambios a `models/` y `core/` son compartidos: van en un PR propio y se avisan al equipo.
+
+## Alimentacion, destetes y sanidad (Javier: ALI-01, ALI-02, ALI-03, DES-01, SAN-01)
+
+| Tarjeta | Pantalla | API |
+|---|---|---|
+| ALI-01 Catalogo de granos y forrajes | `/alimentacion/ingredientes` | `GET /api/ingredientes`, `PUT /api/ingredientes/{id}/precio` |
+| ALI-02 Formulas de las 5 etapas | `/alimentacion`, `/alimentacion/formulas/{id}` | `GET /api/formulas`, `GET /api/formulas/{id}`, `PUT /api/formulas/{id}/ingredientes` |
+| ALI-03 Simulador de sustitucion | `/alimentacion/formulas/{id}` (abajo) | `POST /api/formulas/{id}/simular` (`guardar: true` aplica el cambio) |
+| DES-01 Alerta de destete | `/destetes` | `GET /api/destetes/alertas`, `POST /api/destetes/{nacimiento_id}/confirmar` |
+| SAN-01 Cartilla sanitaria | `/sanidad`, `/sanidad/registrar`, `/sanidad/animales/{id}` | `GET /api/sanidad/tipos`, `POST /api/sanidad/eventos`, `GET /api/sanidad/animales/{id}/cartilla`, `GET /api/sanidad/proximas`, `GET /api/sanidad/retiro` |
+
+Reglas implementadas (logica en `app/services/alimentacion.py`, `destetes.py`, `sanidad.py`):
+
+- El % de proteina de cada ingrediente es fijo (catalogo global, sembrado por la migracion `3a7c9d2e41b5`). El precio por kg lo captura solo el **productor** para su rancho.
+- % proteina de una formula = suma(% inclusion x % proteina) / 100; costo por kg = suma(% inclusion x precio por kg) / 100. Los % deben sumar 100.
+- Cada rancho recibe 5 formulas de referencia (lactancia 16 %, crecimiento 18 %, desarrollo 15 %, engorda 14 %, mantenimiento 10 % de proteina) la primera vez que abre Alimentacion. Son orientativas: productor o tecnico las ajustan.
+- Destete programado = fecha de parto + `ranchos.dias_destete` (75 por defecto). La alerta muestra partos vencidos, de hoy y de los proximos 7 dias. Al confirmar, la madre pasa de `lactancia` a `mantenimiento` y su dieta cambia a la formula de mantenimiento (si ya esta `gestante` no se toca).
+- Cartilla: una aplicacion se registra a uno o varios animales; `fecha_proxima` genera el aviso de refuerzo y `dias_retiro` marca al animal como "no vender a rastro" hasta fecha + dias.
+- Permisos: asociacion solo consulta; trabajador confirma destetes, registra sanidad y simula (sin guardar).
+- Asociacion/Tecnico eligen rancho con `?rancho_id=` (ranchos de su asociacion). Cuando se junte AWS-07, `services/rancho_actual.py` puede delegar en `core/seguridad.py`.

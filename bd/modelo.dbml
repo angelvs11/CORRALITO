@@ -93,12 +93,16 @@ Table agrotech.eventos_sanitarios {
   fecha date [not null]
   producto varchar(150)
   dosis varchar(80)
+  via_aplicacion varchar(20)
+  dias_retiro integer
   fecha_proxima date
   observaciones varchar(None)
   registrado_por uuid
   creado_en timestamptz [not null, default: `now()`]
   Note: '''
   CHECK ck_eventos_sanitarios_proxima_despues: fecha_proxima IS NULL OR fecha_proxima >= fecha
+  CHECK ck_eventos_sanitarios_dias_retiro_no_negativo: dias_retiro IS NULL OR dias_retiro >= 0
+  CHECK ck_eventos_sanitarios_via_aplicacion: via_aplicacion IS NULL OR via_aplicacion IN ('subcutanea', 'intramuscular', 'oral', 'topica', 'intranasal', 'otra')
   '''
 }
 
@@ -126,8 +130,10 @@ Table agrotech.ingredientes {
   ingrediente_id uuid [pk]
   nombre varchar(100) [not null, unique]
   proteina_pct numeric(5,2) [not null]
+  tipo varchar(20) [note: 'grano, forraje, proteico, subproducto, mineral']
   Note: '''
   CHECK ck_ingredientes_proteina_pct: proteina_pct BETWEEN 0 AND 100
+  CHECK ck_ingredientes_tipo: tipo IS NULL OR tipo IN ('grano', 'forraje', 'proteico', 'subproducto', 'mineral')
   '''
 }
 

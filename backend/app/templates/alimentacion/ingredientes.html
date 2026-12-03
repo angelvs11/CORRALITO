@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+{% block titulo %}Granos y forrajes{% endblock %}
+{% block contenido %}
+  <a href="/alimentacion?rancho_id={{ rancho.rancho_id }}" class="volver">&larr; Alimentación</a>
+  <h1>Granos y forrajes</h1>
+  <p class="subtitulo">El % de proteína es fijo. El precio por kg es el que tú pagas.</p>
+  {% include 'compartido/selector_rancho.html' %}
+  {% if error %}<div class="alerta-error" id="resultado">{{ error }}</div>{% endif %}
+  {% if guardado %}<div class="alerta-ok" id="resultado">Precio guardado.</div>{% endif %}
+
+  {% set nombres_tipo = {'grano': 'Granos', 'forraje': 'Forrajes', 'proteico': 'Pastas proteicas', 'subproducto': 'Subproductos', 'mineral': 'Minerales'} %}
+  {% for tipo in tipos %}
+    {% set grupo = catalogo | selectattr('tipo', 'equalto', tipo) | list %}
+    {% if grupo %}
+    <h2>{{ nombres_tipo[tipo] }}</h2>
+    {% for ing in grupo %}
+    <div class="tarjeta" id="ing-{{ ing.ingrediente_id }}">
+      <div class="tarjeta-fila">
+        <strong>{{ ing.nombre }}</strong>
+        <span class="etiqueta">{{ '%.1f' % ing.proteina_pct }} % proteína</span>
+      </div>
+      {% if puede_precio %}
+      <form method="post" action="/alimentacion/ingredientes/{{ ing.ingrediente_id }}/precio?rancho_id={{ rancho.rancho_id }}" class="fila-precio">
+        <label class="campo">Precio por kg ($)
+          <input type="text" inputmode="decimal" name="precio_kg" value="{{ '%.2f' % ing.precio_kg if ing.precio_kg is not none else '' }}" placeholder="0.00" required>
+        </label>
+        <button type="submit" class="btn-secundario">Guardar</button>
+      </form>
+      {% else %}
+      <p class="datos">Precio: <b>{% if ing.precio_kg is not none %}${{ '%.2f' % ing.precio_kg }}/kg{% else %}sin capturar{% endif %}</b></p>
+      {% endif %}
+    </div>
+    {% endfor %}
+    {% endif %}
+  {% endfor %}
+  {% include 'compartido/ir_a_resultado.html' %}
+{% endblock %}

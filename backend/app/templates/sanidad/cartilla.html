@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+{% block titulo %}Cartilla {{ cartilla.folio }}{% endblock %}
+{% block contenido %}
+  <a href="/sanidad?rancho_id={{ rancho.rancho_id }}" class="volver">&larr; Sanidad</a>
+  <h1>Cartilla sanitaria</h1>
+  <p class="subtitulo">Animal {{ cartilla.folio }}{% if cartilla.arete %} · arete {{ cartilla.arete }}{% endif %}</p>
+  {% if cartilla.en_retiro_hasta %}
+  <div class="alerta-error">En periodo de retiro hasta el {{ cartilla.en_retiro_hasta.isoformat() }}. No vender a rastro.</div>
+  {% endif %}
+  {% if puede_registrar %}
+  <a class="btn-primario" href="/sanidad/registrar?rancho_id={{ rancho.rancho_id }}&animal_id={{ cartilla.animal_id }}">Registrar aplicación</a>
+  {% endif %}
+
+  <h2>Resumen</h2>
+  {% for r in cartilla.resumen %}
+  <div class="tarjeta tarjeta-fila">
+    <strong>{{ r.tipo }}</strong>
+    <span class="datos">{% if r.ultima_fecha %}Última: {{ r.ultima_fecha.isoformat() }}{% if r.fecha_proxima %}<br>Próxima: {{ r.fecha_proxima.isoformat() }}{% endif %}{% else %}Sin registro{% endif %}</span>
+  </div>
+  {% endfor %}
+
+  <h2>Historial</h2>
+  {% if not cartilla.eventos %}<div class="tarjeta"><p>Sin aplicaciones registradas.</p></div>{% endif %}
+  {% for e in cartilla.eventos %}
+  <div class="tarjeta">
+    <div class="tarjeta-fila"><strong>{{ e.tipo }}</strong><span>{{ e.fecha.isoformat() }}</span></div>
+    <p class="datos">
+      {{ e.producto or 'Sin producto' }}{% if e.dosis %} · {{ e.dosis }}{% endif %}{% if e.via_aplicacion %} · {{ e.via_aplicacion }}{% endif %}
+      {% if e.dias_retiro %}<br>Retiro: {{ e.dias_retiro }} días (hasta {{ e.fin_retiro.isoformat() }}){% endif %}
+      {% if e.observaciones %}<br>{{ e.observaciones }}{% endif %}
+    </p>
+  </div>
+  {% endfor %}
+{% endblock %}

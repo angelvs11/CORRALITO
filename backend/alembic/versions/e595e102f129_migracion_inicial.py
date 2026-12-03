@@ -61,8 +61,8 @@ def upgrade():
     sa.Column('nombre', sa.String(length=150), nullable=False),
     sa.Column('municipio', sa.String(length=100), nullable=True),
     sa.Column('estado_geografico', sa.String(length=100), nullable=True),
-    sa.Column('dias_destete', sa.Integer(), nullable=False),
-    sa.Column('activo', sa.Boolean(), nullable=False),
+    sa.Column('dias_destete', sa.Integer(), server_default=sa.text('75'), nullable=False),
+    sa.Column('activo', sa.Boolean(), server_default=sa.true(), nullable=False),
     sa.Column('creado_en', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.CheckConstraint('dias_destete > 0', name='ck_ranchos_dias_destete_positivo'),
     sa.ForeignKeyConstraint(['asociacion_id'], ['agrotech.asociaciones.asociacion_id'], ),
@@ -113,7 +113,7 @@ def upgrade():
     sa.Column('correo', sa.String(length=200), nullable=False),
     sa.Column('contrasena_hash', sa.String(length=255), nullable=False),
     sa.Column('rol', sa.String(length=20), nullable=False),
-    sa.Column('activo', sa.Boolean(), nullable=False),
+    sa.Column('activo', sa.Boolean(), server_default=sa.true(), nullable=False),
     sa.Column('creado_en', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.CheckConstraint("rol IN ('productor', 'trabajador', 'asociacion', 'tecnico')", name='ck_usuarios_rol'),
     sa.ForeignKeyConstraint(['asociacion_id'], ['agrotech.asociaciones.asociacion_id'], ),
@@ -129,6 +129,7 @@ def upgrade():
     sa.Column('rancho_id', sa.Uuid(), nullable=False),
     sa.Column('corral_id', sa.Uuid(), nullable=True),
     sa.Column('raza_id', sa.Uuid(), nullable=True),
+    sa.Column('nacimiento_id', sa.Uuid(), nullable=True),
     sa.Column('folio', sa.String(length=50), nullable=False),
     sa.Column('arete', sa.String(length=50), nullable=True),
     sa.Column('siniiga', sa.String(length=50), nullable=True),
@@ -137,7 +138,7 @@ def upgrade():
     sa.Column('fecha_nacimiento', sa.Date(), nullable=True),
     sa.Column('madre_id', sa.Uuid(), nullable=True),
     sa.Column('padre_id', sa.Uuid(), nullable=True),
-    sa.Column('estado', sa.String(length=10), nullable=False),
+    sa.Column('estado', sa.String(length=10), server_default=sa.text("'activo'"), nullable=False),
     sa.Column('etapa', sa.String(length=30), nullable=True),
     sa.Column('estado_reproductivo', sa.String(length=30), nullable=True),
     sa.Column('criador', sa.String(length=150), nullable=True),
@@ -164,6 +165,7 @@ def upgrade():
     schema='agrotech'
     )
     op.create_index(op.f('ix_agrotech_animales_madre_id'), 'animales', ['madre_id'], unique=False, schema='agrotech')
+    op.create_index(op.f('ix_agrotech_animales_nacimiento_id'), 'animales', ['nacimiento_id'], unique=False, schema='agrotech')
     op.create_index(op.f('ix_agrotech_animales_padre_id'), 'animales', ['padre_id'], unique=False, schema='agrotech')
     op.create_index(op.f('ix_agrotech_animales_rancho_id'), 'animales', ['rancho_id'], unique=False, schema='agrotech')
     op.create_index(op.f('ix_agrotech_animales_siniiga'), 'animales', ['siniiga'], unique=False, schema='agrotech')
@@ -252,7 +254,7 @@ def upgrade():
     sa.Column('madre_id', sa.Uuid(), nullable=False),
     sa.Column('padre_id', sa.Uuid(), nullable=True),
     sa.Column('fecha_parto', sa.Date(), nullable=False),
-    sa.Column('crias_nacidas', sa.Integer(), nullable=False),
+    sa.Column('crias_nacidas', sa.Integer(), server_default=sa.text('1'), nullable=False),
     sa.Column('crias_vivas', sa.Integer(), nullable=True),
     sa.Column('fecha_destete', sa.Date(), nullable=True),
     sa.Column('foto_url', sa.String(length=500), nullable=True),
@@ -272,6 +274,7 @@ def upgrade():
     op.create_index(op.f('ix_agrotech_nacimientos_fecha_parto'), 'nacimientos', ['fecha_parto'], unique=False, schema='agrotech')
     op.create_index(op.f('ix_agrotech_nacimientos_madre_id'), 'nacimientos', ['madre_id'], unique=False, schema='agrotech')
     op.create_index(op.f('ix_agrotech_nacimientos_rancho_id'), 'nacimientos', ['rancho_id'], unique=False, schema='agrotech')
+    op.create_foreign_key('fk_animales_nacimiento_id', 'animales', 'nacimientos', ['nacimiento_id'], ['nacimiento_id'], source_schema='agrotech', referent_schema='agrotech')
     op.create_table('pesajes',
     sa.Column('pesaje_id', sa.Uuid(), nullable=False),
     sa.Column('rancho_id', sa.Uuid(), nullable=False),
@@ -327,6 +330,7 @@ def downgrade():
     op.drop_index(op.f('ix_agrotech_pesajes_rancho_id'), table_name='pesajes', schema='agrotech')
     op.drop_index(op.f('ix_agrotech_pesajes_animal_id'), table_name='pesajes', schema='agrotech')
     op.drop_table('pesajes', schema='agrotech')
+    op.drop_constraint('fk_animales_nacimiento_id', 'animales', schema='agrotech', type_='foreignkey')
     op.drop_index(op.f('ix_agrotech_nacimientos_rancho_id'), table_name='nacimientos', schema='agrotech')
     op.drop_index(op.f('ix_agrotech_nacimientos_madre_id'), table_name='nacimientos', schema='agrotech')
     op.drop_index(op.f('ix_agrotech_nacimientos_fecha_parto'), table_name='nacimientos', schema='agrotech')
@@ -345,6 +349,7 @@ def downgrade():
     op.drop_index(op.f('ix_agrotech_animales_siniiga'), table_name='animales', schema='agrotech')
     op.drop_index(op.f('ix_agrotech_animales_rancho_id'), table_name='animales', schema='agrotech')
     op.drop_index(op.f('ix_agrotech_animales_padre_id'), table_name='animales', schema='agrotech')
+    op.drop_index(op.f('ix_agrotech_animales_nacimiento_id'), table_name='animales', schema='agrotech')
     op.drop_index(op.f('ix_agrotech_animales_madre_id'), table_name='animales', schema='agrotech')
     op.drop_table('animales', schema='agrotech')
     op.drop_index(op.f('ix_agrotech_usuarios_rancho_id'), table_name='usuarios', schema='agrotech')

@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+{% block titulo %}Sanidad - {{ rancho.nombre }}{% endblock %}
+{% block contenido %}
+  <h1>Sanidad</h1>
+  <p class="subtitulo">{{ rancho.nombre }} · vacunas, vitaminas y selenio, desparasitación</p>
+  {% include 'compartido/selector_rancho.html' %}
+  {% if registrados %}<div class="alerta-ok" id="resultado">Aplicación guardada a {{ registrados }} animal(es).</div>{% endif %}
+
+  {% if puede_registrar %}
+  <a class="btn-primario" href="/sanidad/registrar?rancho_id={{ rancho.rancho_id }}">Registrar aplicación</a>
+  {% endif %}
+
+  <h2>Próximas aplicaciones</h2>
+  {% if not proximas %}<div class="tarjeta"><p>Nada pendiente en los próximos 15 días.</p></div>{% endif %}
+  {% for p in proximas %}
+  <a class="tarjeta tarjeta-enlace {% if p.estado_alerta != 'proxima' %}tarjeta-alerta{% endif %}" href="/sanidad/animales/{{ p.animal_id }}">
+    <div class="tarjeta-fila">
+      <strong>{{ p.animal_folio }} · {{ p.tipo }}</strong>
+      {% if p.estado_alerta == 'vencida' %}<span class="etiqueta etiqueta-alerta">Atrasada {{ -p.dias_restantes }} d</span>
+      {% elif p.estado_alerta == 'hoy' %}<span class="etiqueta etiqueta-alerta">Hoy</span>
+      {% else %}<span class="etiqueta">En {{ p.dias_restantes }} d</span>{% endif %}
+    </div>
+    <p class="datos">{{ p.producto or 'Sin producto' }} · toca el {{ p.fecha_proxima.isoformat() }}</p>
+  </a>
+  {% endfor %}
+
+  <h2>En periodo de retiro</h2>
+  <p class="ayuda">No vender a rastro hasta la fecha indicada.</p>
+  {% if not retiro %}<div class="tarjeta"><p>Ningún animal en retiro.</p></div>{% endif %}
+  {% for r in retiro %}
+  <a class="tarjeta tarjeta-enlace tarjeta-alerta" href="/sanidad/animales/{{ r.animal_id }}">
+    <div class="tarjeta-fila"><strong>{{ r.animal_folio }}</strong><span class="etiqueta etiqueta-alerta">Hasta {{ r.fin_retiro.isoformat() }}</span></div>
+    <p class="datos">{{ r.tipo }} · {{ r.producto or 'Sin producto' }}</p>
+  </a>
+  {% endfor %}
+
+  <h2>Cartilla por animal</h2>
+  {% if not animales %}<div class="tarjeta"><p>Aún no hay animales activos en este rancho.</p></div>{% endif %}
+  {% for a in animales %}
+  <a class="tarjeta tarjeta-enlace tarjeta-fila" href="/sanidad/animales/{{ a.animal_id }}">
+    <span>{{ a.folio }}{% if a.arete %} · arete {{ a.arete }}{% endif %}</span><small>{{ a.sexo }}</small>
+  </a>
+  {% endfor %}
+  {% include 'compartido/ir_a_resultado.html' %}
+{% endblock %}
