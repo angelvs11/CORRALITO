@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+{% block titulo %}Corralito - Revisar para desecho{% endblock %}
+{% block contenido %}
+  <section class="formulario-card">
+    <h1>Revisar para desecho</h1>
+    <p class="subtitulo">{{ rancho_activo.nombre }} · Hembras activas que conviene revisar antes de decidir su desecho.</p>
+
+    <div class="grid-metricas">
+      <div class="metrica-caja">
+        <strong>{{ conteo.total }}</strong>
+        <span>Por revisar</span>
+      </div>
+      <div class="metrica-caja">
+        <strong>{{ conteo.improductiva }}</strong>
+        <span>Vientres improductivos</span>
+      </div>
+      <div class="metrica-caja">
+        <strong>{{ conteo.mala_madre }}</strong>
+        <span>Malas madres</span>
+      </div>
+    </div>
+    <p class="texto-vacio">
+      Vientre improductivo: en edad reproductiva, sin parto ni gestacion en 12 meses.
+      Mala madre: perdio todas sus crias en 2 partos.
+    </p>
+  </section>
+
+  <section class="lista-animales-cards">
+    {% if hembras %}
+      {% for h in hembras %}
+      <a href="/animales/{{ h.animal_id }}" class="tarjeta-animal" data-desecho="{{ h.folio }}">
+        <div class="tarjeta-animal-top">
+          <strong>Folio {{ h.folio }}</strong>
+          {% for tipo in h.tipos %}
+          <span class="badge-inactivo">{{ etiquetas_motivo[tipo] }}</span>
+          {% endfor %}
+        </div>
+        <p class="tarjeta-animal-meta">
+          {% if h.arete %}Arete {{ h.arete }} · {% endif %}{% if h.edad_meses is not none %}{{ h.edad_meses }} meses{% else %}Edad sin dato{% endif %}
+        </p>
+        {% for motivo in h.motivos %}
+        <p class="tarjeta-animal-siniiga">{{ motivo }}</p>
+        {% endfor %}
+      </a>
+      {% endfor %}
+    {% else %}
+      <section class="formulario-card">
+        <p class="texto-vacio">No hay hembras para revisar en {{ rancho_activo.nombre }}.</p>
+      </section>
+    {% endif %}
+  </section>
+{% endblock %}

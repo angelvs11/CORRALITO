@@ -363,12 +363,12 @@ def _aplicar_filtros_base_inventario(
     corral_id: uuid.UUID | None = None,
     estado_reproductivo: str | None = None,
     sexo: str | None = None,
+    incluir_bajas: bool = False,
 ):
-    """Filtra animales activos del rancho por busqueda (arete/SINIIGA/folio), lote y estado."""
-    consulta = consulta.filter(
-        Animal.rancho_id == rancho_id,
-        Animal.estado == 'activo',
-    )
+    """Filtra animales del rancho por busqueda (arete/SINIIGA/folio), lote, estado y bajas."""
+    consulta = consulta.filter(Animal.rancho_id == rancho_id)
+    if not incluir_bajas:
+        consulta = consulta.filter(Animal.estado == 'activo')
 
     sexo_limpio = (sexo or '').strip().lower()
     if sexo_limpio in SEXOS:
@@ -560,10 +560,15 @@ def listar_animales_rancho(
     busqueda: str | None = None,
     corral_id: uuid.UUID | None = None,
     estado_reproductivo: str | None = None,
+    incluir_bajas: bool = False,
     limite: int | None = None,
     offset: int = 0,
 ) -> list[Animal]:
-    """Lista los animales activos del rancho con eager loading para evitar consultas N+1."""
+    """Lista los animales del rancho con eager loading para evitar consultas N+1.
+
+    Por defecto solo regresa el inventario activo: los dados de baja (IND-03) no se borran,
+    pero no aparecen aqui salvo que se pida ``incluir_bajas``.
+    """
     consulta = db.query(Animal).options(
         joinedload(Animal.raza),
         joinedload(Animal.corral),
@@ -577,6 +582,7 @@ def listar_animales_rancho(
         corral_id=corral_id,
         estado_reproductivo=estado_reproductivo,
         sexo=sexo,
+        incluir_bajas=incluir_bajas,
     )
     consulta = consulta.order_by(Animal.folio.asc(), Animal.creado_en.desc())
     if offset:
@@ -714,6 +720,7 @@ def listar_crias_de_animal(db: Session, animal: Animal) -> list[dict]:
             'sexo': c.sexo,
             'raza_nombre': c.raza.nombre if c.raza is not None else None,
             'fecha_nacimiento': c.fecha_nacimiento,
+            'fecha_baja': c.fecha_baja,
             'estado': c.estado,
             'otro_progenitor_etiqueta': otro,
         })
@@ -953,3 +960,5 @@ def construir_arbol_genealogico(db: Session, animal: Animal) -> dict:
         'bisabuelos': bisabuelos,
         'crias': ficha['crias'],
     }
+
+

@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% block titulo %}Corralito - Inicio{% endblock %}
+{% block clase_body %}pagina-inicio{% endblock %}
 {% block contenido %}
   <section class="tarjeta-bienvenida">
     <h1>Hola, {{ usuario.nombre }}</h1>
@@ -7,7 +8,6 @@
       Rol: <strong>{{ usuario.rol | capitalize }}</strong>
       {% if rancho_activo %} · Rancho activo: <strong>{{ rancho_activo.nombre }}</strong>{% endif %}
     </p>
-    <p>Bienvenido a OviApp. Gestion de tu rancho ovino desde el celular.</p>
     <div class="acciones-inicio">
       <a href="/ranchos/mi-rancho" class="btn-primario">
         {% if usuario.rol in ('asociacion', 'tecnico') %}Ver detalle del rancho activo{% else %}Administrar Mi rancho{% endif %}
@@ -17,6 +17,74 @@
       {% endif %}
     </div>
   </section>
+
+  {# IND-06: panel de reportes del rancho activo #}
+  <section class="panel-reportes" aria-label="Panel de reportes" data-panel="rancho">
+    <h2 class="panel-titulo">Panel de {{ rancho_activo.nombre if rancho_activo else 'tu rancho' }}</h2>
+    {% if panel.tarjetas %}
+    <p class="subtitulo">Toca una tarjeta para ver su detalle. Datos al {{ panel.hoy.isoformat() }}.</p>
+    <div class="panel-lista">
+      {% for t in panel.tarjetas %}
+      {% set clases = 'panel-tarjeta panel-' ~ t.estado ~ (' panel-alerta' if t.alerta else '') %}
+      {% if t.href %}
+      <a href="{{ t.href }}" class="{{ clases }}" data-tarjeta="{{ t.clave }}"{% if t.clave == 'desecho' %} data-contador="desecho"{% endif %}>
+      {% else %}
+      <div class="{{ clases }}" data-tarjeta="{{ t.clave }}" aria-disabled="true">
+      {% endif %}
+        <strong>{{ t.valor }}</strong>
+        <span class="panel-tarjeta-titulo">{{ t.titulo }}</span>
+        {% if t.detalle and t.estado == 'ok' %}<span class="panel-tarjeta-detalle">{{ t.detalle }}</span>{% endif %}
+        {% if t.etiquetas %}
+        <span class="panel-etiquetas">
+          {% for e in t.etiquetas %}<span class="badge-sexo badge-{{ e.clase }}">{{ e.texto }}</span>{% endfor %}
+        </span>
+        {% endif %}
+        {% if t.lineas %}
+        <span class="panel-lineas">{% for l in t.lineas %}<span>{{ l }}</span>{% endfor %}</span>
+        {% endif %}
+        <span class="panel-pie">
+          {% if t.alerta %}<span class="panel-estado estado-alerta">Atencion</span>
+          {% elif t.estado == 'sin_datos' %}<span class="panel-estado estado-vacio">Sin datos</span>
+          {% elif t.estado == 'proximamente' %}<span class="panel-estado estado-pronto">Proximamente</span>
+          {% else %}<span class="panel-estado estado-ok">Al dia</span>{% endif %}
+          {% if t.href %}<span class="panel-ver">Ver detalle &rsaquo;</span>{% endif %}
+        </span>
+      {% if t.href %}</a>{% else %}</div>{% endif %}
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="texto-vacio">Sin datos: todavia no tienes un rancho activo.</p>
+    {% endif %}
+  </section>
+
+  {% if panel.es_multi_rancho %}
+  <section class="panel-reportes" aria-label="Resumen por rancho afiliado" data-panel="asociacion">
+    <h2 class="panel-titulo">Resumen por rancho afiliado</h2>
+    <p class="subtitulo">Cada rancho se muestra por separado. Toca uno para ver su panel completo.</p>
+    {% if panel.ranchos_afiliados %}
+    <div class="panel-lista">
+      {% for r in panel.ranchos_afiliados %}
+      <form method="post" action="/ranchos/seleccionar" class="panel-tarjeta panel-rancho{% if rancho_activo and r.rancho_id == rancho_activo.rancho_id %} panel-rancho-activo{% endif %}" data-rancho="{{ r.rancho_id }}">
+        <input type="hidden" name="rancho_id" value="{{ r.rancho_id }}">
+        <input type="hidden" name="siguiente" value="/">
+        <span class="panel-tarjeta-titulo">{{ r.nombre }}{% if r.municipio %} ({{ r.municipio }}){% endif %}</span>
+        <span class="panel-lineas">
+          <span>Animales activos: {{ r.animales }}</span>
+          <span>Partos del mes: {{ r.partos_mes }}</span>
+          <span>Mortalidad: {{ r.mortalidad }}{% if r.alerta_mortalidad %} (arriba de la meta){% endif %}</span>
+          <span>Revisar para desecho: {{ r.desecho }}</span>
+        </span>
+        <button type="submit" class="btn-secundario">
+          {% if rancho_activo and r.rancho_id == rancho_activo.rancho_id %}Panel abierto arriba{% else %}Ver panel de este rancho{% endif %}
+        </button>
+      </form>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="texto-vacio">Sin datos: no hay ranchos afiliados a tu asociacion.</p>
+    {% endif %}
+  </section>
+  {% endif %}
 
   {% if rancho_activo and (usuario.rol == 'productor' or (usuario.rol == 'trabajador' and usuario.permiso_capturar)) %}
   <section class="formulario-card" aria-label="Captura rapida en corral">
@@ -44,22 +112,8 @@
   {% endif %}
 
   {% if resumen %}
-  <section class="formulario-card" aria-label="Resumen del rancho activo">
-    <h2>Datos de {{ rancho_activo.nombre }}</h2>
-    <div class="grid-metricas">
-      <div class="metrica-caja">
-        <strong>{{ resumen.animales | length }}</strong>
-        <span>Animales</span>
-      </div>
-      <div class="metrica-caja">
-        <strong>{{ resumen.partos | length }}</strong>
-        <span>Partos</span>
-      </div>
-      <div class="metrica-caja">
-        <strong>{{ resumen.pesajes | length }}</strong>
-        <span>Pesajes</span>
-      </div>
-    </div>
+  <details class="formulario-card registros-rancho" aria-label="Registros del rancho activo">
+    <summary>Ver registros de {{ rancho_activo.nombre }}</summary>
 
     <h3>Animales activos</h3>
     {% if resumen.animales %}
@@ -102,6 +156,6 @@
     {% else %}
     <p class="texto-vacio">Sin pesajes registrados en este rancho.</p>
     {% endif %}
-  </section>
+  </details>
   {% endif %}
 {% endblock %}

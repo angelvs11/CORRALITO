@@ -42,6 +42,7 @@ from app.services.animal_service import (
     listar_estados_inventario_rancho,
     obtener_animal_del_rancho,
 )
+from app.services.bajas_service import ETIQUETAS_TIPO, crias_de_madre, historial_bajas_animal
 
 router = APIRouter()
 
@@ -323,6 +324,9 @@ def ver_ficha_animal_web(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
 
     ficha = construir_ficha_animal(animal, db=db)
+    crias = None
+    if animal.sexo == 'hembra':
+        crias = crias_de_madre(db, rancho.rancho_id, animal.animal_id, rancho.dias_destete or 75)
     return plantillas.TemplateResponse(
         request,
         'animales/ficha.html',
@@ -332,6 +336,11 @@ def ver_ficha_animal_web(
             'rancho_activo': rancho,
             'ficha': ficha,
             'puede_editar': tiene_permiso(usuario, 'editar'),
+            # IND-03: historial de bajas y crias (incluye las dadas de baja) para evaluar a la madre
+            'puede_capturar': tiene_permiso(usuario, 'capturar'),
+            'historial_bajas': historial_bajas_animal(db, rancho.rancho_id, animal.animal_id),
+            'crias': crias,
+            'etiquetas_tipo': ETIQUETAS_TIPO,
         },
     )
 
@@ -552,13 +561,14 @@ def api_listar_animales(
     q: str | None = None,
     lote: uuid.UUID | None = None,
     estado_rep: str | None = None,
+    incluir_bajas: bool = False,
     pagina: int | None = None,
     por_pagina: int = POR_PAGINA_DEFECTO,
     usuario: Usuario = Depends(requiere_permiso('ver')),
     rancho: Rancho = Depends(requiere_rancho_activo),
     db: Session = Depends(get_db),
 ):
-    """Lista los animales activos del rancho activo en formato JSON."""
+    """Lista los animales del rancho activo en formato JSON."""
     limite = por_pagina if pagina is not None else None
     offset = ((max(1, pagina) - 1) * por_pagina) if pagina is not None else 0
     animales = listar_animales_rancho(
@@ -568,6 +578,7 @@ def api_listar_animales(
         busqueda=q,
         corral_id=lote,
         estado_reproductivo=estado_rep,
+        incluir_bajas=incluir_bajas,
         limite=limite,
         offset=offset,
     )
@@ -680,3 +691,5 @@ def api_actualizar_animal(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except ErrorAnimal as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+

@@ -6,7 +6,7 @@ from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.core.security import SesionRequerida
-from app.routers import animales, auth, equipo, inicio, ranchos, salud
+from app.routers import animales, auth, bajas, costos, desecho, equipo, indicadores, inicio, ranchos, salud
 from app.services import fotos
 
 app = FastAPI(title='OviApp - Corralito')
@@ -31,4 +31,8 @@ app.include_router(auth.router)
 app.include_router(ranchos.router)
 app.include_router(equipo.router)
 app.include_router(animales.router)
+app.include_router(bajas.router)
+app.include_router(desecho.router)
+app.include_router(costos.router)
+app.include_router(indicadores.router)
 app.include_router(inicio.router)
