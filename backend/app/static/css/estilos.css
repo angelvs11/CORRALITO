@@ -1,13 +1,294 @@
 /* Mobile-first: una columna, botones grandes y texto legible */
 * { box-sizing: border-box; }
 body { margin: 0; font-family: system-ui, sans-serif; font-size: 18px; color: #1f2933; background: #f5f7f4; }
-header { background: #2f6b3a; color: #fff; padding: 14px 16px; font-size: 22px; font-weight: bold; }
+
+header {
+  background: #2f6b3a;
+  color: #fff;
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.encabezado-marca { display: flex; flex-direction: column; }
+.encabezado-marca span { font-size: 22px; font-weight: bold; line-height: 1.1; }
+.encabezado-marca small { font-size: 13px; opacity: 0.9; font-weight: normal; }
+
+.barra-usuario { display: flex; align-items: center; gap: 8px; }
+.badge-rol {
+  background: rgba(255, 255, 255, 0.2);
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 14px;
+  text-transform: capitalize;
+}
+.form-salir { margin: 0; }
+.btn-salir {
+  background: #fff;
+  color: #2f6b3a;
+  border: none;
+  border-radius: 10px;
+  padding: 8px 14px;
+  font-size: 15px;
+  font-weight: bold;
+  cursor: pointer;
+  min-height: 40px;
+}
+
 nav { display: flex; flex-direction: column; gap: 10px; padding: 16px; }
-nav a { display: block; padding: 16px; min-height: 56px; background: #fff; border: 2px solid #2f6b3a;
-        border-radius: 12px; color: #2f6b3a; text-decoration: none; font-weight: bold; }
+nav a {
+  display: block;
+  padding: 16px;
+  min-height: 56px;
+  background: #fff;
+  border: 2px solid #2f6b3a;
+  border-radius: 12px;
+  color: #2f6b3a;
+  text-decoration: none;
+  font-weight: bold;
+}
 nav a.activo { background: #2f6b3a; color: #fff; }
-main { padding: 0 16px 24px; }
+
+main { padding: 16px 16px 32px; max-width: 540px; margin: 0 auto; }
+
+.formulario-card, .tarjeta-bienvenida {
+  background: #fff;
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  margin-top: 8px;
+}
+.formulario-card h1, .tarjeta-bienvenida h1 { margin: 0 0 6px; font-size: 24px; color: #1f2933; }
+.subtitulo { margin: 0 0 18px; color: #52606d; font-size: 16px; }
+
+.formulario-columna { display: flex; flex-direction: column; gap: 16px; }
+.campo { display: flex; flex-direction: column; gap: 6px; font-weight: bold; font-size: 16px; }
+.campo input, .campo select {
+  width: 100%;
+  min-height: 52px;
+  padding: 12px 14px;
+  font-size: 18px;
+  border: 2px solid #cbd2d9;
+  border-radius: 12px;
+  background: #fff;
+  color: #1f2933;
+}
+.campo input:focus, .campo select:focus {
+  outline: none;
+  border-color: #2f6b3a;
+}
+
+.btn-primario, .btn-secundario {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 56px;
+  padding: 14px 18px;
+  border-radius: 12px;
+  font-size: 18px;
+  font-weight: bold;
+  text-decoration: none;
+  cursor: pointer;
+  text-align: center;
+}
+.btn-primario {
+  background: #2f6b3a;
+  color: #fff;
+  border: none;
+}
+.btn-secundario {
+  background: #fff;
+  color: #2f6b3a;
+  border: 2px solid #2f6b3a;
+}
+
+.alerta-error {
+  background: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #f87171;
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-bottom: 16px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.enlace-alterno {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #e4e7eb;
+  text-align: center;
+}
+.enlace-alterno p { margin: 0 0 10px; font-size: 15px; color: #52606d; }
+
 @media (min-width: 768px) {
-  nav { flex-direction: row; flex-wrap: wrap; }
-  nav a { flex: 1 1 160px; text-align: center; }
+  nav { flex-direction: row; flex-wrap: wrap; max-width: 900px; margin: 0 auto; }
+  nav a { flex: 1 1 150px; text-align: center; }
+}
+
+.alerta-exito {
+  background: #dcfce7;
+  color: #166534;
+  border: 1px solid #4ade80;
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-bottom: 16px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.lista-datos { margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.dato-fila {
+  padding: 12px 14px;
+  border: 1px solid #e4e7eb;
+  border-radius: 12px;
+  background: #f9fafb;
+}
+.dato-fila dt { font-size: 14px; color: #52606d; margin-bottom: 2px; }
+.dato-fila dd { margin: 0; font-size: 17px; font-weight: bold; color: #1f2933; }
+
+.lista-ranchos { display: flex; flex-direction: column; gap: 12px; }
+.item-rancho {
+  border: 1px solid #cbd2d9;
+  border-radius: 12px;
+  padding: 14px;
+  background: #f9fafb;
+}
+.item-rancho h2 { margin: 0 0 6px; font-size: 20px; color: #2f6b3a; }
+.item-rancho p { margin: 4px 0; font-size: 15px; color: #334e68; }
+
+/* Selector de rancho activo para roles asociacion / tecnico */
+.barra-selector-rancho {
+  background: #e6f0e8;
+  border-bottom: 2px solid #b7d3be;
+  padding: 12px 16px;
+}
+.selector-rancho-form {
+  max-width: 900px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.selector-rancho-label {
+  font-size: 14px;
+  font-weight: bold;
+  color: #1f4d29;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.selector-rancho-controles {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+.selector-rancho-controles select {
+  flex: 1;
+  min-height: 48px;
+  padding: 10px 12px;
+  font-size: 17px;
+  font-weight: bold;
+  border: 2px solid #2f6b3a;
+  border-radius: 10px;
+  background: #fff;
+  color: #1f2933;
+}
+.btn-cambiar-rancho {
+  min-height: 48px;
+  padding: 10px 16px;
+  background: #2f6b3a;
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.grid-metricas {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin: 14px 0 18px;
+}
+.metrica-caja {
+  background: #f5f7f4;
+  border: 1px solid #cbd2d9;
+  border-radius: 12px;
+  padding: 12px 8px;
+  text-align: center;
+}
+.metrica-caja strong {
+  display: block;
+  font-size: 24px;
+  color: #2f6b3a;
+}
+.metrica-caja span {
+  font-size: 14px;
+  color: #52606d;
+}
+
+.seccion-operativa {
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid #e4e7eb;
+}
+.seccion-operativa h2, .formulario-card h2 {
+  margin: 0 0 12px;
+  font-size: 20px;
+  color: #1f2933;
+}
+.formulario-card h3 {
+  margin: 16px 0 8px;
+  font-size: 17px;
+  color: #2f6b3a;
+}
+.lista-resumen {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.lista-resumen li {
+  padding: 12px 14px;
+  border: 1px solid #e4e7eb;
+  border-radius: 12px;
+  background: #f9fafb;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.lista-resumen li span {
+  font-size: 15px;
+  color: #52606d;
+}
+.texto-vacio {
+  margin: 0 0 12px;
+  font-size: 15px;
+  color: #616e7c;
+}
+.badge-activo {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #dcfce7;
+  color: #166534;
+  font-size: 14px;
+  font-weight: bold;
+}
+
+@media (min-width: 768px) {
+  .selector-rancho-form {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .selector-rancho-controles {
+    min-width: 380px;
+  }
 }
