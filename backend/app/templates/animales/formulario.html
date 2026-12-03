@@ -51,6 +51,18 @@
       </label>
 
       <label class="campo">
+        <span>Lote / Corral</span>
+        <select name="corral_id">
+          <option value="">-- Sin lote asignado --</option>
+          {% for c in corrales %}
+          <option value="{{ c.corral_id }}" {% if form.corral_id == (c.corral_id | string) %}selected{% endif %}>
+            {{ c.nombre }}
+          </option>
+          {% endfor %}
+        </select>
+      </label>
+
+      <label class="campo">
         <span>Color</span>
         <input type="text" name="color" value="{{ form.color }}" placeholder="Ej. Blanco, Canelo, Pinto">
       </label>
@@ -61,7 +73,7 @@
       </label>
 
       <label class="campo">
-        <span>Madre (solo hembras del rancho)</span>
+        <span>Madre en el rancho (solo hembras)</span>
         <select name="madre_id">
           <option value="">Externo / Desconocido</option>
           {% for m in madres %}
@@ -73,7 +85,12 @@
       </label>
 
       <label class="campo">
-        <span>Padre / Semental (solo machos del rancho)</span>
+        <span>Nombre / folio de madre externa (si no esta en el rancho)</span>
+        <input type="text" name="madre_externa" value="{{ form.madre_externa }}" placeholder="Ej. Borrega Externa #210 - Rancho Los Altos">
+      </label>
+
+      <label class="campo">
+        <span>Padre / Semental en el rancho (solo machos)</span>
         <select name="padre_id">
           <option value="">Externo / Desconocido</option>
           {% for p in padres %}
@@ -82,6 +99,11 @@
           </option>
           {% endfor %}
         </select>
+      </label>
+
+      <label class="campo">
+        <span>Nombre / folio de semental externo (si no esta en el rancho)</span>
+        <input type="text" name="padre_externo" value="{{ form.padre_externo }}" placeholder="Ej. Semental Dorper #412 - Genetica Sur">
       </label>
 
       <label class="campo">
@@ -108,12 +130,12 @@
 
       <label class="campo">
         <span>Etapa de vida (Opcional)</span>
-        <input type="text" name="etapa" value="{{ form.etapa }}" placeholder="Ej. Cria, Destete, Adulta">
+        <input type="text" name="etapa" value="{{ form.etapa }}" placeholder="Ej. Cria, Destete, Adulta, Semental">
       </label>
 
       <label class="campo">
         <span>Estado reproductivo (Opcional)</span>
-        <input type="text" name="estado_reproductivo" value="{{ form.estado_reproductivo }}" placeholder="Ej. Lactancia, Gestante, Semental">
+        <input type="text" name="estado_reproductivo" value="{{ form.estado_reproductivo }}" placeholder="Ej. Lactancia, Gestante, Vacia, Semental activo">
       </label>
 
       <label class="campo">

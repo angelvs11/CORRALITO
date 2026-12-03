@@ -31,17 +31,50 @@
         Ya no aparece en el inventario activo.
       </div>
       {% endif %}
+
+      <div class="acciones-inicio" style="margin-bottom: 16px;">
+        <a href="/animales/{{ ficha.animal_id }}/genealogia" class="btn-primario">
+          ↗ Ver arbol genealogico (3 generaciones)
+        </a>
+      </div>
+
       <dl class="lista-datos">
         <div class="dato-fila"><dt>Folio interno</dt><dd>{{ ficha.folio }}</dd></div>
         <div class="dato-fila"><dt>Arete</dt><dd>{{ ficha.arete or 'Sin arete' }}</dd></div>
         <div class="dato-fila"><dt>Chip SINIIGA</dt><dd>{{ ficha.siniiga or 'No asignado' }}</dd></div>
         <div class="dato-fila"><dt>Raza</dt><dd>{{ ficha.raza_nombre or 'Sin especificar' }}</dd></div>
+        <div class="dato-fila"><dt>Lote / Corral</dt><dd>{{ ficha.corral_nombre or 'Sin lote asignado' }}</dd></div>
         <div class="dato-fila"><dt>Sexo</dt><dd>{{ ficha.sexo | capitalize }}</dd></div>
         <div class="dato-fila"><dt>Color</dt><dd>{{ ficha.color or 'No especificado' }}</dd></div>
         <div class="dato-fila"><dt>Fecha de nacimiento</dt><dd>{{ ficha.fecha_nacimiento or 'No registrada' }}</dd></div>
         <div class="dato-fila"><dt>Edad calculada</dt><dd>{{ ficha.edad_texto }}</dd></div>
-        <div class="dato-fila"><dt>Madre</dt><dd>{{ ficha.madre_etiqueta }}</dd></div>
-        <div class="dato-fila"><dt>Padre</dt><dd>{{ ficha.padre_etiqueta }}</dd></div>
+
+        <div class="dato-fila dato-parentesco-hembra">
+          <dt>Madre (Vientre)</dt>
+          <dd>
+            {% if ficha.madre_navegable and ficha.madre_id %}
+            <a href="/animales/{{ ficha.madre_id }}" class="enlace-parentesco enlace-hembra">
+              ♀ {{ ficha.madre_etiqueta }} →
+            </a>
+            {% else %}
+            {{ ficha.madre_etiqueta }}
+            {% endif %}
+          </dd>
+        </div>
+
+        <div class="dato-fila dato-parentesco-macho">
+          <dt>Padre (Semental)</dt>
+          <dd>
+            {% if ficha.padre_navegable and ficha.padre_id %}
+            <a href="/animales/{{ ficha.padre_id }}" class="enlace-parentesco enlace-macho">
+              ♂ {{ ficha.padre_etiqueta }} →
+            </a>
+            {% else %}
+            {{ ficha.padre_etiqueta }}
+            {% endif %}
+          </dd>
+        </div>
+
         <div class="dato-fila"><dt>Motivo de ingreso</dt><dd>{{ (ficha.motivo_ingreso | capitalize) if ficha.motivo_ingreso else 'No especificado' }}</dd></div>
         <div class="dato-fila"><dt>Criador</dt><dd>{{ ficha.criador or 'No especificado' }}</dd></div>
         <div class="dato-fila"><dt>Propietario actual</dt><dd>{{ ficha.propietario or 'No especificado' }}</dd></div>
@@ -68,10 +101,10 @@
       </section>
       {% endif %}
 
-      {# IND-03: crias de la madre, incluidas las dadas de baja, para evaluarla #}
-      {% if crias is not none %}
-      <section class="seccion-operativa" id="crias-madre">
-        <h2>Crias de esta madre</h2>
+      {# Seccion unificada de crias: contadores de mortalidad (IND-03) + lista navegable bidireccional (CORE-08) #}
+      <section class="seccion-operativa" id="crias-madre" aria-label="Crias registradas">
+        <h2>Crias registradas ({{ ficha.crias | length }})</h2>
+        {% if crias is not none %}
         <div class="grid-metricas">
           <div class="metrica-caja"><strong>{{ crias.crias_nacidas }}</strong><span>Nacidas</span></div>
           <div class="metrica-caja"><strong>{{ crias.crias_muertas }}</strong><span>Muertas antes del destete</span></div>
@@ -83,27 +116,36 @@
         {% if crias.alerta %}
         <div class="alerta-error" role="alert">⚠ La mortalidad de las crias de esta madre pasa la meta de 3 %.</div>
         {% endif %}
-        {% if crias.crias %}
-        <ul class="lista-resumen">
-          {% for c in crias.crias %}
-          <li>
-            <a href="/animales/{{ c.animal_id }}"><strong>Folio {{ c.folio }}</strong></a>
-            <span>
-              {{ c.sexo | capitalize }} · Nacio {{ c.fecha_nacimiento or 'sin fecha' }} ·
-              {% if c.estado == 'activo' %}Activo{% else %}Baja: {{ etiquetas_tipo.get(c.estado, c.estado) }} {{ c.fecha_baja or '' }}{% endif %}
-            </span>
-          </li>
+        {% endif %}
+
+        {% if ficha.crias %}
+        <div class="lista-animales-cards">
+          {% for c in ficha.crias %}
+          <a href="/animales/{{ c.animal_id }}" class="tarjeta-animal {% if c.sexo == 'hembra' %}tarjeta-hembra{% else %}tarjeta-macho{% endif %} {% if c.estado != 'activo' %}tarjeta-baja{% endif %}">
+            <div class="tarjeta-animal-top">
+              <strong>Folio {{ c.folio }}{% if c.arete %} · Arete {{ c.arete }}{% endif %}</strong>
+              <span class="badge-sexo {% if c.sexo == 'hembra' %}badge-hembra{% else %}badge-macho{% endif %}">
+                {% if c.sexo == 'hembra' %}♀ HEMBRA{% else %}♂ MACHO{% endif %}
+              </span>
+            </div>
+            <p class="tarjeta-animal-meta">
+              {% if c.fecha_nacimiento %}Nac. {{ c.fecha_nacimiento }} · {% endif %}
+              {{ c.otro_progenitor_etiqueta }}
+            </p>
+            <p class="tarjeta-animal-siniiga">
+              {% if c.estado == 'activo' %}Activo{% else %}Baja: {{ etiquetas_tipo.get(c.estado, c.estado) }}{% if c.fecha_baja %} {{ c.fecha_baja }}{% endif %}{% endif %}
+            </p>
+          </a>
           {% endfor %}
-        </ul>
+        </div>
         {% else %}
-        <p class="texto-vacio">Sin crias registradas.</p>
+        <p class="texto-vacio">Este ejemplar aun no tiene crias registradas en el rancho.</p>
         {% endif %}
       </section>
-      {% endif %}
 
       <div class="acciones-inicio" style="margin-top: 18px;">
         {% if puede_editar %}
-        <a href="/animales/{{ ficha.animal_id }}/editar" class="btn-primario">Editar ficha</a>
+        <a href="/animales/{{ ficha.animal_id }}/editar" class="btn-secundario">Editar ficha</a>
         {% endif %}
         {% if puede_capturar and ficha.estado == 'activo' %}
         <a href="/bajas/nueva?animal_id={{ ficha.animal_id }}" class="btn-peligro">Dar de baja</a>
@@ -113,3 +155,5 @@
     </div>
   </article>
 {% endblock %}
+
+

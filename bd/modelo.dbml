@@ -16,6 +16,8 @@ Table agrotech.animales {
   fecha_nacimiento date
   madre_id uuid
   padre_id uuid
+  madre_externa varchar(150)
+  padre_externo varchar(150)
   estado varchar(10) [not null, default: 'activo']
   etapa varchar(30)
   estado_reproductivo varchar(30)
