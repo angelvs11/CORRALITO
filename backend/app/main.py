@@ -36,3 +36,10 @@ app.include_router(desecho.router)
 app.include_router(costos.router)
 app.include_router(indicadores.router)
 app.include_router(inicio.router)
+
+# Seguridad (AWS-07): encabezados en todas las respuestas y SECRET_KEY obligatoria en produccion
+from app.core.config import config  # noqa: E402
+from app.core.seguridad import agregar_encabezados_seguridad  # noqa: E402
+
+config.validar()
+agregar_encabezados_seguridad(app)

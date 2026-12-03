@@ -67,6 +67,7 @@ y vuelve a desplegar. En local deja `S3_BUCKET_FOTOS` vacio: las fotos se guarda
 - GitHub Actions: despliegue (ver `.github/workflows/`)
 
 Las llaves y contrasenas van en GitHub > Settings > Secrets and variables > Actions, nunca en el codigo.
+
 ## Backend en EC2 (AWS-03)
 
 | Dato | Valor |
@@ -140,3 +141,43 @@ merge a develop -> pytest -> (si pasa) -> credenciales temporales (OIDC) -> AWS 
 ### Si el despliegue falla
 
 Abrir la ejecucion en la pestana Actions y leer el log del job `deploy` (muestra lo que respondio el servidor). Se puede redesplegar a mano con el script de arriba.
+
+## Seguridad (AWS-07)
+
+### HTTPS con CloudFront
+
+| Dato | Valor |
+|---|---|
+| Servicio | Amazon CloudFront, plan **Free** (0 USD/mes) |
+| Distribucion | `corralitos-https` (`E1MSLAO0E41S79`) |
+| URL publica | **https://d3770z0cke8k7a.cloudfront.net** |
+| Origen | EC2 `oviapp-backend`, solo HTTP puerto 80 |
+| Visitantes | HTTP se redirige a HTTPS (certificado `*.cloudfront.net`) |
+| Cache | `CachingDisabled` (la app es dinamica) + `AllViewer` (pasa cookies, encabezados y query) |
+| WAF | Protecciones basicas incluidas en el plan |
+
+El navegador solo habla HTTPS con CloudFront; CloudFront habla con la EC2 dentro de AWS.
+
+Pasos en el servidor (Giannis):
+
+1. ~~Publicar la app en el puerto 80~~: hecho, Nginx en la EC2 recibe el puerto 80 y pasa a `127.0.0.1:8000` (ver *Backend en EC2*).
+2. En `/etc/oviapp.env` agregar `ENTORNO=produccion` y una `SECRET_KEY` de 32 caracteres o mas
+   (`python -c "import secrets; print(secrets.token_urlsafe(48))"`). Con `ENTORNO=produccion` la app no arranca si la llave es corta.
+3. Ya que responda en el 80: en el security group `oviapp-backend-sg` cambiar la regla HTTP 80 de `0.0.0.0/0`
+   a la prefix list administrada `com.amazonaws.global.cloudfront.origin-facing`. Asi nadie entra a la EC2 saltandose HTTPS.
+4. Si la EC2 se detiene, su DNS publico cambia y hay que actualizar el origen de CloudFront (o asignarle una Elastic IP).
+
+### Aislamiento por rancho
+
+- `backend/app/core/seguridad.py` tiene los helpers que **todo router** debe usar:
+  `filtrar_por_rancho`, `obtener_del_rancho` (404 si es de otro rancho) y `exigir_rancho` (al crear).
+- `backend/tests/test_seguridad.py` prueba que un productor del rancho A no ve ni edita un animal del rancho B,
+  y revisa que toda tabla nueva tenga `rancho_id` o este en la lista `TABLAS_SIN_RANCHO`.
+- La app agrega encabezados de seguridad a todas las respuestas (HSTS solo cuando la peticion llego por HTTPS).
+
+### Secretos
+
+- Revision del historial de Git (39 commits, todas las ramas) al 30-nov-2026: sin llaves de AWS, contrasenas reales,
+  `.env` ni archivos `.pem`. Solo aparece la URL de la base local de Docker (`oviapp_local`), que no es secreta.
+- El CI corre **gitleaks** en cada push y PR (job `Secretos (gitleaks)`); si encuentra una llave, falla.
+- Si alguna vez se sube una llave por error: se **revoca** en AWS de inmediato (borrarla del repo no basta).
