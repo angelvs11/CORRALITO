@@ -14,10 +14,11 @@ from app.models.ingrediente import Ingrediente, PrecioIngrediente
 from app.models.formula import Formula, FormulaIngrediente
 from app.models.baja import Baja
 from app.models.bitacora_correccion import BitacoraCorreccion
+from app.models.operacion_sync import OperacionSync
 
 __all__ = [
     'Asociacion', 'Rancho', 'Usuario', 'Corral', 'Raza', 'TipoEventoSanitario',
     'MotivoBaja', 'Animal', 'Nacimiento', 'Pesaje', 'EventoSanitario',
     'Ingrediente', 'PrecioIngrediente', 'Formula', 'FormulaIngrediente',
-    'Baja', 'BitacoraCorreccion',
+    'Baja', 'BitacoraCorreccion', 'OperacionSync',
 ]
