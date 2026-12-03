@@ -1,7 +1,7 @@
 """agrega madre_externa y padre_externo en animales para genealogia
 
 Revision ID: e5f6a7b8c9d0
-Revises: d4e5f6a7b8c9
+Revises: e6f7a8b9c0d1
 Create Date: 2026-12-01 21:50:00.000000
 """
 from alembic import op
@@ -9,7 +9,7 @@ import sqlalchemy as sa
 
 
 revision = 'e5f6a7b8c9d0'
-down_revision = 'd4e5f6a7b8c9'
+down_revision = 'e6f7a8b9c0d1'
 branch_labels = None
 depends_on = None
 
