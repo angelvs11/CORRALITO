@@ -113,7 +113,7 @@ def test_baja_saca_del_inventario_pero_queda_en_historial_y_ficha_de_madre(clien
 
     # Y en la ficha de su madre, contada como muerte antes del destete
     ficha_madre = cliente.get(f'/animales/{madre.animal_id}')
-    assert 'Crias de esta madre' in ficha_madre.text
+    assert 'Crias registradas' in ficha_madre.text
     assert 'Folio 0301' in ficha_madre.text
     assert 'Baja: Muerte' in ficha_madre.text
 
